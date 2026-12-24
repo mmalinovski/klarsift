@@ -1,0 +1,351 @@
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import type { CraHygiene } from "@vexline/shared";
+import type { RawCdxBom, RawCdxComponent } from "./sbom.js";
+
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  ".nuxt",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  "__tests__",
+  "test",
+  "tests",
+  "e2e",
+  "cypress",
+  "playwright",
+  ".github",
+  "storybook-static",
+]);
+
+const RUNTIME_FRAMEWORK_PACKAGES = new Set([
+  "next",
+  "nuxt",
+  "react",
+  "react-dom",
+  "vue",
+  "svelte",
+  "express",
+  "fastify",
+  "@prisma/client",
+  "prisma",
+  "electron",
+]);
+
+function walkFiles(dir: string, predicate: (entryName: string) => boolean, out: string[] = [], maxFiles = 6000): string[] {
+  if (out.length >= maxFiles) return out;
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+
+  for (const entry of entries) {
+    if (out.length >= maxFiles) break;
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      walkFiles(path.join(dir, entry.name), predicate, out, maxFiles);
+    } else if (predicate(entry.name)) {
+      out.push(path.join(dir, entry.name));
+    }
+  }
+  return out;
+}
+
+function toPackageName(spec: string): string | null {
+  if (
+    !spec ||
+    spec.startsWith(".") ||
+    spec.startsWith("/") ||
+    spec.startsWith("node:") ||
+    spec.startsWith("@/") ||
+    spec.startsWith("~/") ||
+    spec.startsWith("#")
+  ) {
+    return null;
+  }
+  return spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+}
+
+export function fullComponentName(comp: RawCdxComponent): string {
+  return comp.group ? `${comp.group}/${comp.name}` : comp.name;
+}
+
+export function inspectCraHygiene(repoDir: string): CraHygiene {
+  const existsAny = (relPaths: string[]) => relPaths.some((p) => fs.existsSync(path.join(repoDir, p)));
+
+  const hasSecurityMd = existsAny(["SECURITY.md", "security.md", ".github/SECURITY.md", "docs/SECURITY.md"]);
+  const hasSecurityTxt = existsAny([
+    ".well-known/security.txt",
+    "public/.well-known/security.txt",
+    "static/.well-known/security.txt",
+    "security.txt",
+  ]);
+  const hasLicense = existsAny(["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"]);
+  const hasDependabotOrRenovate = existsAny([
+    ".github/dependabot.yml",
+    ".github/dependabot.yaml",
+    "renovate.json",
+    "renovate.json5",
+    ".renovaterc",
+    ".renovaterc.json",
+  ]);
+  const hasDockerfile = existsAny(["Dockerfile", "dockerfile", "docker/Dockerfile", "docker-compose.yml", "compose.yaml"]);
+
+  let lockfileType: string | null = null;
+  if (fs.existsSync(path.join(repoDir, "pnpm-lock.yaml"))) lockfileType = "pnpm-lock.yaml";
+  else if (fs.existsSync(path.join(repoDir, "package-lock.json"))) lockfileType = "package-lock.json";
+  else if (fs.existsSync(path.join(repoDir, "yarn.lock"))) lockfileType = "yarn.lock";
+  else if (fs.existsSync(path.join(repoDir, "bun.lock")) || fs.existsSync(path.join(repoDir, "bun.lockb"))) {
+    lockfileType = "bun.lock";
+  }
+  const hasLockfile = Boolean(lockfileType);
+
+  const score =
+    (hasSecurityMd ? 30 : 0) +
+    (hasSecurityTxt ? 20 : 0) +
+    (hasDependabotOrRenovate ? 20 : 0) +
+    (hasLicense ? 15 : 0) +
+    (hasLockfile ? 15 : 0);
+
+  return {
+    score,
+    hasSecurityMd,
+    hasSecurityTxt,
+    hasLicense,
+    hasDependabotOrRenovate,
+    hasDockerfile,
+    hasLockfile,
+    lockfileType,
+  };
+}
+
+export interface ReachabilityResult {
+  sourceFilesParsed: number;
+  dynamicImportExpressions: number;
+  prodDeps: Set<string>;
+  devDeps: Set<string>;
+  runtimeImports: Map<string, string[]>;
+  typeOnlyImports: Map<string, string[]>;
+  symbolCalls: Map<string, string[]>;
+  reachableRefs: Set<string>;
+  reachableReason: Map<string, string>;
+  durationMs: number;
+}
+
+export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): ReachabilityResult {
+  const t0 = performance.now();
+
+  // 1. Collect prod & dev dependencies across root + monorepo workspace package.json files
+  const prodDeps = new Set<string>();
+  const devDeps = new Set<string>();
+  const pkgFiles = walkFiles(repoDir, (name) => name === "package.json", [], 400);
+
+  for (const pkgPath of pkgFiles) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      for (const dep of Object.keys(pkg.dependencies || {})) prodDeps.add(dep);
+      for (const dep of Object.keys(pkg.devDependencies || {})) devDeps.add(dep);
+    } catch {
+      // Ignore malformed fixture package.json
+    }
+  }
+
+  // 2. Parse all JS/TS source files using TypeScript Compiler API (no npm install!)
+  const sourceFiles = walkFiles(
+    repoDir,
+    (name) =>
+      /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(name) &&
+      !/\.d\.ts$/.test(name) &&
+      !/\.(test|spec|stories)\.[jt]sx?$/.test(name)
+  );
+
+  const runtimeImports = new Map<string, string[]>();
+  const typeOnlyImports = new Map<string, string[]>();
+  const symbolCalls = new Map<string, string[]>();
+  let dynamicImportExpressions = 0;
+
+  const pushUnique = (map: Map<string, string[]>, key: string, value: string, limit = 8) => {
+    const arr = map.get(key) || [];
+    if (arr.length < limit && !arr.includes(value)) {
+      arr.push(value);
+      map.set(key, arr);
+    }
+  };
+
+  for (const filePath of sourceFiles) {
+    let code: string;
+    try {
+      code = fs.readFileSync(filePath, "utf8");
+    } catch {
+      continue;
+    }
+
+    const relFile = path.relative(repoDir, filePath);
+    const scriptKind = filePath.endsWith(".tsx")
+      ? ts.ScriptKind.TSX
+      : filePath.endsWith(".jsx")
+        ? ts.ScriptKind.JSX
+        : filePath.endsWith(".ts")
+          ? ts.ScriptKind.TS
+          : ts.ScriptKind.JS;
+
+    const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.Latest, false, scriptKind);
+    const localBindingToPkg = new Map<string, string>();
+
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        const pkg = toPackageName(node.moduleSpecifier.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          const loc = `${relFile}:${line + 1}`;
+          const clause = node.importClause;
+
+          if (!clause) {
+            pushUnique(runtimeImports, pkg, loc);
+          } else if (clause.isTypeOnly) {
+            pushUnique(typeOnlyImports, pkg, loc);
+          } else {
+            let hasRuntimeBinding = Boolean(clause.name);
+            if (clause.name) localBindingToPkg.set(clause.name.text, pkg);
+            if (clause.namedBindings) {
+              if (ts.isNamespaceImport(clause.namedBindings)) {
+                hasRuntimeBinding = true;
+                localBindingToPkg.set(clause.namedBindings.name.text, pkg);
+              } else if (ts.isNamedImports(clause.namedBindings)) {
+                for (const el of clause.namedBindings.elements) {
+                  if (!el.isTypeOnly) {
+                    hasRuntimeBinding = true;
+                    localBindingToPkg.set(el.name.text, pkg);
+                  }
+                }
+              }
+            }
+            if (hasRuntimeBinding) {
+              pushUnique(runtimeImports, pkg, loc);
+            } else {
+              pushUnique(typeOnlyImports, pkg, loc);
+            }
+          }
+        }
+      } else if (
+        ts.isExportDeclaration(node) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        !node.isTypeOnly
+      ) {
+        const pkg = toPackageName(node.moduleSpecifier.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          pushUnique(runtimeImports, pkg, `${relFile}:${line + 1}`);
+        }
+      } else if (ts.isCallExpression(node)) {
+        if (
+          (ts.isIdentifier(node.expression) && node.expression.text === "require") ||
+          node.expression.kind === ts.SyntaxKind.ImportKeyword
+        ) {
+          const arg = node.arguments[0];
+          if (arg && ts.isStringLiteral(arg)) {
+            const pkg = toPackageName(arg.text);
+            if (pkg) {
+              const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+              pushUnique(runtimeImports, pkg, `${relFile}:${line + 1}`);
+            }
+          } else {
+            dynamicImportExpressions++;
+          }
+        } else if (ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)) {
+          const pkg = localBindingToPkg.get(node.expression.expression.text);
+          if (pkg) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            pushUnique(symbolCalls, pkg, `${pkg}.${node.expression.name.text}() @ ${relFile}:${line + 1}`);
+          }
+        } else if (ts.isIdentifier(node.expression)) {
+          const pkg = localBindingToPkg.get(node.expression.text);
+          if (pkg) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            pushUnique(symbolCalls, pkg, `${node.expression.text}() [${pkg}] @ ${relFile}:${line + 1}`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+
+    visit(sf);
+  }
+
+  // 3. Propagate reachability forward across CycloneDX dependency graph ONLY from runtime roots
+  const components = bom.components || [];
+  const nameToRefs = new Map<string, string[]>();
+  for (const c of components) {
+    const ref = c["bom-ref"] || c.purl;
+    if (!ref) continue;
+    const name = fullComponentName(c);
+    const list = nameToRefs.get(name) || [];
+    list.push(ref);
+    nameToRefs.set(name, list);
+  }
+
+  const depGraph = new Map<string, string[]>();
+  for (const d of bom.dependencies || []) {
+    depGraph.set(d.ref, d.dependsOn || []);
+  }
+
+  const reachableRefs = new Set<string>();
+  const reachableReason = new Map<string, string>();
+  const queue: Array<{ ref: string; root: string }> = [];
+
+  for (const [pkgName, locs] of runtimeImports.entries()) {
+    for (const ref of nameToRefs.get(pkgName) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct runtime import at ${locs[0]}`);
+        queue.push({ ref, root: pkgName });
+      }
+    }
+  }
+
+  for (const fwPkg of RUNTIME_FRAMEWORK_PACKAGES) {
+    if (!prodDeps.has(fwPkg)) continue;
+    for (const ref of nameToRefs.get(fwPkg) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production framework runtime (${fwPkg})`);
+        queue.push({ ref, root: fwPkg });
+      }
+    }
+  }
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const childRef of depGraph.get(current.ref) || []) {
+      if (!reachableRefs.has(childRef)) {
+        reachableRefs.add(childRef);
+        reachableReason.set(childRef, `Transitive dependency of runtime-imported '${current.root}'`);
+        queue.push({ ref: childRef, root: current.root });
+      }
+    }
+  }
+
+  return {
+    sourceFilesParsed: sourceFiles.length,
+    dynamicImportExpressions,
+    prodDeps,
+    devDeps,
+    runtimeImports,
+    typeOnlyImports,
+    symbolCalls,
+    reachableRefs,
+    reachableReason,
+    durationMs: Math.round(performance.now() - t0),
+  };
+}

@@ -1,0 +1,19 @@
+{
+  "name": "vexline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EU CRA Reachability, BSI TR-03183-2 SBOM & OpenVEX Autopilot for modern JS/TS software",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:worker": "npm run dev --workspace=@vexline/worker",
+    "dev:web": "npm run dev --workspace=@vexline/web",
+    "build": "npm run build --workspace=@vexline/shared && npm run build --workspace=@vexline/worker && npm run build --workspace=@vexline/web",
+    "typecheck": "npm run typecheck --workspace=@vexline/shared && npm run typecheck --workspace=@vexline/worker && npm run typecheck --workspace=@vexline/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

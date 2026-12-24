@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.git
+.env
+.env.*
+apps/web/.env.local
+.vexline-data
+*.log
+.DS_Store
