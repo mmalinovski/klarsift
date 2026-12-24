@@ -55,7 +55,7 @@ export default async function ReportOpenGraphImage({
 
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div style={{ fontSize: "58px", fontWeight: 800, letterSpacing: "-0.03em" }}>
-            {owner}/{repo}
+            {`${owner}/${repo}`}
           </div>
           <div style={{ fontSize: "28px", color: "#94a3b8" }}>{vulns}</div>
         </div>
