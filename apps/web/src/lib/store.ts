@@ -117,26 +117,33 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
   // 2. Persist to Supabase (prefixed vexline_scans table)
   const supa = getSupabaseConfig();
   if (supa) {
+    const baseRow = {
+      id: payload.report.id,
+      owner: payload.report.owner.toLowerCase(),
+      repo: payload.report.repo.toLowerCase(),
+      commit_sha: payload.report.commitSha,
+      status: "done",
+      raw_vuln_count: payload.report.metrics.rawVulnCount,
+      reachable_vuln_count: payload.report.metrics.reachableVulnCount,
+      pruned_vuln_count: payload.report.metrics.prunedVulnCount,
+      kev_count: payload.report.metrics.kevCount,
+      bsi_score: payload.report.bsiCheck.score,
+      report_json: payload.report,
+      vex_json: payload.vex,
+    };
+
+    const sbomSerialized = JSON.stringify(payload.sbom);
+    const includeFullSbom = sbomSerialized.length <= 5 * 1024 * 1024;
+
     try {
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}`, {
         method: "POST",
         headers: supabaseHeaders(supa.key, { Prefer: "return=minimal" }),
         body: JSON.stringify({
-          id: payload.report.id,
-          owner: payload.report.owner.toLowerCase(),
-          repo: payload.report.repo.toLowerCase(),
-          commit_sha: payload.report.commitSha,
-          status: "done",
-          raw_vuln_count: payload.report.metrics.rawVulnCount,
-          reachable_vuln_count: payload.report.metrics.reachableVulnCount,
-          pruned_vuln_count: payload.report.metrics.prunedVulnCount,
-          kev_count: payload.report.metrics.kevCount,
-          bsi_score: payload.report.bsiCheck.score,
-          report_json: payload.report,
-          sbom_json: payload.sbom,
-          vex_json: payload.vex,
+          ...baseRow,
+          sbom_json: includeFullSbom ? payload.sbom : null,
         }),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(25_000),
       });
       if (!res.ok) {
         console.warn(`[vexline/store] Supabase insert to ${TABLE_SCANS} returned HTTP ${res.status}`);

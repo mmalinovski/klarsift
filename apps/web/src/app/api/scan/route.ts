@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@vexline/shared";
 import { getCachedReport, markScanInFlight, saveScanPayload } from "@/lib/store";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -28,6 +29,21 @@ export async function POST(request: Request) {
     if (cached) {
       return NextResponse.json({ report: cached, cached: true });
     }
+  }
+
+  // Rate limit fresh uncached scans (6 per hour per IP); cached reports stay unlimited
+  const clientIp = getClientIp(request);
+  const limit = checkRateLimit("scan", clientIp, 6, 60 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Rate limit reached (6 fresh scans/hour). Cached reports remain unlimited — retry in ${Math.ceil(limit.retryAfterSec / 60)} min.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSec) },
+      }
+    );
   }
 
   const workerUrl = process.env.VEXLINE_WORKER_URL || "http://localhost:4001";
