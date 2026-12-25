@@ -225,11 +225,11 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "stack": "Docker / TS"
   },
   {
-    "owner": "siyuan-note",
-    "repo": "siyuan",
-    "category": "Notes & Wiki",
-    "hq": "47,831★",
-    "stack": "Docker / TS"
+    "owner": "FlowiseAI",
+    "repo": "Flowise",
+    "category": "AI & LLM App",
+    "hq": "Global",
+    "stack": "Node.js / TS"
   },
   {
     "owner": "reactive-resume",
@@ -323,11 +323,11 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "stack": "Docker / TS"
   },
   {
-    "owner": "getmaxun",
-    "repo": "maxun",
-    "category": "Observability",
-    "hq": "18,682★",
-    "stack": "Docker / TS"
+    "owner": "requarks",
+    "repo": "wiki",
+    "category": "Notes & Wiki",
+    "hq": "Global",
+    "stack": "Node.js / Vue"
   },
   {
     "owner": "rmyndharis",
@@ -344,11 +344,11 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "stack": "Docker / TS"
   },
   {
-    "owner": "liketrek",
-    "repo": "TREK",
-    "category": "DevOps & PaaS",
-    "hq": "16,584★",
-    "stack": "Docker / TS"
+    "owner": "Lissy93",
+    "repo": "dashy",
+    "category": "Self-Hosted App",
+    "hq": "Europe / UK",
+    "stack": "Vue / Node.js"
   },
   {
     "owner": "Termix-SSH",
@@ -477,18 +477,18 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "stack": "Docker / TS"
   },
   {
-    "owner": "highlight",
-    "repo": "highlight",
-    "category": "Observability",
-    "hq": "9,404★",
-    "stack": "Docker / TS"
+    "owner": "plankanban",
+    "repo": "planka",
+    "category": "Project & CRM",
+    "hq": "Global",
+    "stack": "Node.js / React"
   },
   {
     "owner": "homarr-labs",
-    "repo": "dashboard-icons",
-    "category": "DevOps & PaaS",
-    "hq": "9,326★",
-    "stack": "Docker / TS"
+    "repo": "homarr",
+    "category": "Self-Hosted App",
+    "hq": "Europe",
+    "stack": "Next.js / TS"
   },
   {
     "owner": "lightningpixel",
