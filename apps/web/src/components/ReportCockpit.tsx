@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   FileCode2,
+  Info,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -20,6 +21,10 @@ import {
   type PackageFinding,
   type ScanReport,
 } from "@vexline/shared";
+import { humanizeError } from "@/lib/errors";
+import { useLiveEvents } from "@/lib/use-live-events";
+import { Spinner } from "./Spinner";
+import { useToast } from "./ToastProvider";
 import { WaitlistBar } from "./WaitlistBar";
 
 type TabId = "reachable" | "pruned" | "sbom" | "hygiene";
@@ -34,25 +39,26 @@ const SEVERITY_STYLE: Record<string, string> = {
 
 const TIER_LABEL: Record<PackageFinding["tier"], { text: string; badge: string }> = {
   reachable: {
-    text: "Reachable in runtime",
+    text: "Used in production code",
     badge: "border-rose-500/40 bg-rose-500/10 text-rose-300",
   },
   proven_absent_dev: {
-    text: "Proven Absent (devDependency)",
+    text: "Not shipped (dev-only tool)",
     badge: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   },
   proven_absent_type_only: {
-    text: "Proven Absent (TS type-only)",
+    text: "Not shipped (TypeScript types only)",
     badge: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   },
   statically_unreachable: {
-    text: "Statically Unreachable",
+    text: "Not imported by app code",
     badge: "border-sky-500/40 bg-sky-500/10 text-sky-300",
   },
 };
 
 export function ReportCockpit({ report }: { report: ScanReport }) {
   const router = useRouter();
+  const { notify } = useToast();
   const baseId = useId();
   const [activeTab, setActiveTab] = useState<TabId>("reachable");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -60,6 +66,35 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   const [rescanning, setRescanning] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lastScannedAtRef = useRef(report.scannedAt);
+
+  useEffect(() => {
+    lastScannedAtRef.current = report.scannedAt;
+  }, [report.scannedAt]);
+
+  // Real-time SSE sync: if this repo is rescanned in another tab or worker, refresh automatically!
+  useLiveEvents(
+    useCallback(
+      (event) => {
+        if (
+          event.type === "scan:completed" &&
+          event.owner.toLowerCase() === report.owner.toLowerCase() &&
+          event.repo.toLowerCase() === report.repo.toLowerCase() &&
+          event.report.scannedAt !== lastScannedAtRef.current
+        ) {
+          lastScannedAtRef.current = event.report.scannedAt;
+          notify({
+            id: `report-updated-${report.owner}-${report.repo}`,
+            variant: "info",
+            title: "Fresh scan received",
+            description: "Updating this report with the latest commit results.",
+          });
+          router.refresh();
+        }
+      },
+      [notify, report.owner, report.repo, router]
+    )
+  );
 
   const reachableFindings = useMemo(
     () => report.findings.filter((f) => f.tier === "reachable"),
@@ -103,7 +138,12 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
       ) {
         return;
       }
-      const list = activeTab === "reachable" ? reachableFindings : activeTab === "pruned" ? prunedFindings : [];
+      const list =
+        activeTab === "reachable"
+          ? reachableFindings
+          : activeTab === "pruned"
+            ? prunedFindings
+            : [];
       if (list.length === 0) return;
       if (e.key === "j") {
         setSelectedIndex((prev) => Math.min(list.length - 1, prev + 1));
@@ -116,10 +156,10 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   }, [activeTab, reachableFindings, prunedFindings]);
 
   const tabs: Array<{ id: TabId; label: string; count?: number }> = [
-    { id: "reachable", label: "Reachable (Actionable)", count: report.metrics.reachableVulnCount },
-    { id: "pruned", label: "Pruned / Draft OpenVEX", count: report.metrics.prunedVulnCount },
-    { id: "sbom", label: "BSI SBOM Components", count: report.metrics.totalComponents },
-    { id: "hygiene", label: "CRA Hygiene & Fixes" },
+    { id: "reachable", label: "Real Alerts to Fix", count: report.metrics.reachableVulnCount },
+    { id: "pruned", label: "Filtered False Alarms", count: report.metrics.prunedVulnCount },
+    { id: "sbom", label: "Software Inventory (SBOM)", count: report.metrics.totalComponents },
+    { id: "hygiene", label: "Quick CRA Fixes" },
   ];
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
@@ -138,26 +178,79 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
 
   async function handleRescan() {
     setRescanning(true);
+    notify({
+      id: "rescan-start",
+      variant: "info",
+      title: `Rescanning ${report.owner}/${report.repo}...`,
+      description: "Pulling the latest commit from GitHub. Usually takes 10–20 seconds.",
+    });
+
     try {
-      await fetch("/api/scan", {
+      const res = await fetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repoUrl: report.repoUrl, forceRefresh: true }),
       });
+      let data: { error?: string } = {};
+      try {
+        data = (await res.json()) as { error?: string };
+      } catch {
+        // Handled below
+      }
+      if (!res.ok) {
+        notify({
+          variant: "error",
+          title: "Rescan couldn’t complete",
+          description: humanizeError(data.error, res.status),
+        });
+        return;
+      }
+      notify({
+        variant: "success",
+        title: "Report refreshed",
+        description: `Updated with the latest scan for ${report.owner}/${report.repo}.`,
+      });
       router.refresh();
+    } catch (err) {
+      notify({
+        variant: "error",
+        title: "Connection issue",
+        description: humanizeError(err),
+      });
     } finally {
       setRescanning(false);
     }
   }
 
-  async function copyText(key: string, text: string) {
+  async function copyText(key: string, label: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
+      notify({
+        id: `copied-${key}`,
+        variant: "success",
+        title: `Copied ${label}`,
+        description: "Ready to paste right into your repository.",
+        durationMs: 3000,
+      });
       setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      // Ignore clipboard failures
+      notify({
+        variant: "error",
+        title: "Clipboard blocked",
+        description: "Your browser blocked clipboard access — use the Download button instead.",
+      });
     }
+  }
+
+  function announceDownload(filename: string) {
+    notify({
+      id: `dl-${filename}`,
+      variant: "info",
+      title: `Downloading ${filename}`,
+      description: "Your EU CRA compliance file will save in a moment.",
+      durationMs: 3200,
+    });
   }
 
   const apiBase = `/api/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
@@ -166,16 +259,19 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
     <div className="space-y-6">
       {/* Header & Exports */}
       <div className="flex flex-col gap-4 border-b border-slate-800 pb-6 lg:flex-row lg:items-start lg:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
             <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono">
               commit {report.commitSha.slice(0, 7)}
             </span>
-            <span>Scanned in {(report.durationMs.total / 1000).toFixed(1)}s</span>
-            <span>•</span>
-            <span>{report.metrics.sourceFilesParsed.toLocaleString("en-US")} JS/TS files parsed (AST: {report.durationMs.ast}ms)</span>
+            <span>Finished in {(report.durationMs.total / 1000).toFixed(1)}s</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {report.metrics.sourceFilesParsed.toLocaleString("en-US")} source files checked (
+              {report.durationMs.ast}ms)
+            </span>
           </div>
-          <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">
+          <h1 className="mt-2 flex items-center gap-2.5 break-all text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">
             <span>
               {report.owner}/{report.repo}
             </span>
@@ -184,43 +280,50 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
               target="_blank"
               rel="noreferrer"
               aria-label={`Open ${report.owner}/${report.repo} on GitHub`}
-              className="text-slate-500 transition hover:text-sky-400"
+              className="shrink-0 text-slate-500 transition hover:text-sky-400"
             >
               <ExternalLink className="h-5 w-5" aria-hidden="true" />
             </a>
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <a
             href={`${apiBase}?format=sbom`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#10131b] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:text-sky-300"
+            onClick={() => announceDownload("sbom.cdx.json")}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#10131b] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:text-sky-300"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>sbom.cdx.json</span>
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">sbom.cdx.json</span>
           </a>
           <a
             href={`${apiBase}?format=vex`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
+            onClick={() => announceDownload("vex.openvex.json")}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>vex.openvex.json</span>
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">vex.openvex.json</span>
           </a>
           <a
             href={`${apiBase}?format=annex-vii`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+            onClick={() => announceDownload("annex-vii-draft.md")}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>annex-vii-draft.md</span>
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">annex-vii-draft.md</span>
           </a>
           <button
             type="button"
             disabled={rescanning}
             onClick={() => void handleRescan()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#10131b] px-3 py-2 text-xs text-slate-400 transition hover:text-slate-200 disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-[#10131b] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-sky-500/50 hover:text-slate-100 disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${rescanning ? "animate-spin" : ""}`} aria-hidden="true" />
-            <span>{rescanning ? "Rescanning..." : "Rescan"}</span>
+            {rescanning ? (
+              <Spinner size="xs" label="Rescanning repository" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{rescanning ? "Scanning..." : "Rescan"}</span>
           </button>
         </div>
       </div>
@@ -234,10 +337,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
           <div>
             <strong className="font-semibold text-rose-100">
-              CRA Article 14 Trigger: {report.metrics.reachableKevCount} actively exploited (CISA KEV) vulnerability reachable in runtime!
+              Action needed within 24 hours: {report.metrics.reachableKevCount} actively exploited
+              vulnerability is reachable in your code
             </strong>
-            <p className="mt-1 text-xs text-rose-300">
-              EU CRA mandates an Early Warning via ENISA’s Single Reporting Platform (portal.cra-srp.enisa.europa.eu) within 24 hours of awareness.
+            <p className="mt-1 text-xs leading-relaxed text-rose-300">
+              Because this bug is on CISA’s Known Exploited list and your app imports it, EU CRA
+              Article 14 requires an early warning on ENISA’s portal (
+              <code className="font-mono">portal.cra-srp.enisa.europa.eu</code>) within 24 hours of
+              awareness.
             </p>
           </div>
         </div>
@@ -246,22 +353,24 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
       {/* Top 4 Metric Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">CVE Noise Eliminated</div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="text-xs font-medium text-slate-400">False Alarms Filtered Out</div>
+          <div className="mt-2 flex flex-wrap items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-emerald-400">
               {report.metrics.noiseReductionPct}%
             </span>
             <span className="font-mono text-xs text-slate-400">
-              {report.metrics.rawVulnCount} raw → {report.metrics.reachableVulnCount} reachable
+              {report.metrics.rawVulnCount} raw → {report.metrics.reachableVulnCount} real
             </span>
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
-            {report.metrics.prunedComponents.toLocaleString("en-US")} of {report.metrics.totalComponents.toLocaleString("en-US")} components pruned
+            {report.metrics.prunedComponents.toLocaleString("en-US")} of{" "}
+            {report.metrics.totalComponents.toLocaleString("en-US")} packages aren’t called at
+            runtime
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">24h ENISA KEV Triggers</div>
+          <div className="text-xs font-medium text-slate-400">Urgent 24h ENISA Triggers</div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
               className={`font-mono text-3xl font-bold ${
@@ -270,15 +379,17 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             >
               {report.metrics.reachableKevCount}
             </span>
-            <span className="text-xs text-slate-400">reachable exploited CVEs</span>
+            <span className="text-xs text-slate-400">actively exploited bugs</span>
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
-            Cross-checked live against OSV aliases & CISA KEV
+            {report.metrics.reachableKevCount === 0
+              ? "All clear — no reachable CISA KEV exploits found"
+              : "Patch immediately & prepare ENISA Article 14 notice"}
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">BSI TR-03183-2 SBOM</div>
+          <div className="text-xs font-medium text-slate-400">EU SBOM Completeness</div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-sky-400">
               {report.bsiCheck.score}%
@@ -288,12 +399,13 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             </span>
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
-            {report.bsiCheck.withHashes}/{report.bsiCheck.totalComponents} SHA-512 hashes • OpenVEX separated
+            {report.bsiCheck.withHashes}/{report.bsiCheck.totalComponents} SHA-512 hashes · OpenVEX
+            separated
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">CRA Repo Hygiene</div>
+          <div className="text-xs font-medium text-slate-400">Security Basics Checklist</div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
               className={`font-mono text-3xl font-bold ${
@@ -311,27 +423,30 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             </span>
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
-            {report.hygiene.hasSecurityMd ? "SECURITY.md ✓" : "Missing SECURITY.md"} •{" "}
-            {report.hygiene.hasSecurityTxt ? "security.txt ✓" : "Missing security.txt"}
+            {report.hygiene.hasSecurityMd ? "SECURITY.md ready" : "Missing SECURITY.md"} ·{" "}
+            {report.hygiene.hasSecurityTxt ? "security.txt ready" : "Missing security.txt"}
           </p>
         </div>
       </div>
 
       {/* Dynamic Import Honesty Notice */}
       {report.metrics.dynamicImportExpressions > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
           <span>
-            <strong>Transparency note:</strong> {report.metrics.dynamicImportExpressions} dynamic{" "}
-            <code className="font-mono">import()</code> / <code className="font-mono">require()</code>{" "}
-            expression(s) were detected in this codebase. Review statically unreachable OpenVEX drafts before signing off for formal CE Annex VII filing.
+            <strong>Heads-up on dynamic imports:</strong> We spotted{" "}
+            {report.metrics.dynamicImportExpressions} dynamic{" "}
+            <code className="font-mono">import()</code> or{" "}
+            <code className="font-mono">require()</code> call(s) where package names are decided at
+            runtime. Give the Filtered False Alarms tab a quick sanity check before signing off for
+            formal EU CE filing.
           </span>
         </div>
       )}
 
       {/* Accessible Tabbed Workspace */}
       <div>
-        <div role="tablist" aria-label="CRA report views" className="vex-tablist">
+        <div role="tablist" aria-label="CRA report sections" className="vex-tablist">
           {tabs.map((tab, idx) => {
             const selected = activeTab === tab.id;
             return (
@@ -369,25 +484,35 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
           aria-labelledby={`${baseId}-tab-reachable`}
           hidden={activeTab !== "reachable"}
         >
-          <div className="pt-5">
+          <div className="space-y-4 pt-5">
             {reachableFindings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-950/10 py-12 text-center">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-950/10 px-4 py-12 text-center">
                 <ShieldCheck className="h-8 w-8 text-emerald-400" aria-hidden="true" />
                 <h2 className="mt-3 text-base font-semibold text-slate-100">
-                  Zero reachable vulnerabilities detected
+                  No reachable vulnerabilities found in your app code
                 </h2>
-                <p className="mt-1 max-w-md text-sm text-slate-400">
+                <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">
                   {report.metrics.prunedVulnCount > 0
-                    ? `All ${report.metrics.prunedVulnCount} raw OSV findings were pruned to non-reachable or dev/type-only dependencies.`
+                    ? `All ${report.metrics.prunedVulnCount} raw npm advisories were in dev tools, TypeScript types, or packages your code never calls. Download vex.openvex.json above to document that.`
                     : "No known vulnerabilities matched in OSV.dev for this commit."}
                 </p>
               </div>
             ) : (
-              <FindingList
-                findings={reachableFindings}
-                selectedIndex={selectedIndex}
-                onSelect={setSelectedIndex}
-              />
+              <>
+                <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#10131b] px-4 py-3 text-xs leading-relaxed text-slate-300">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                  <span>
+                    <strong>Start here:</strong> These packages are actually imported by your
+                    application code at runtime. Upgrading them gives you the biggest real security
+                    win.
+                  </span>
+                </div>
+                <FindingList
+                  findings={reachableFindings}
+                  selectedIndex={selectedIndex}
+                  onSelect={setSelectedIndex}
+                />
+              </>
             )}
           </div>
         </div>
@@ -398,17 +523,32 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
           aria-labelledby={`${baseId}-tab-pruned`}
           hidden={activeTab !== "pruned"}
         >
-          <div className="pt-5">
+          <div className="space-y-4 pt-5">
             {prunedFindings.length === 0 ? (
               <div className="rounded-xl border border-slate-800 bg-[#10131b] p-8 text-center text-sm text-slate-400">
-                No pruned vulnerabilities to draft into OpenVEX for this commit.
+                No filtered false alarms for this commit — everything scanned was clean or
+                reachable.
               </div>
             ) : (
-              <FindingList
-                findings={prunedFindings}
-                selectedIndex={selectedIndex}
-                onSelect={setSelectedIndex}
-              />
+              <>
+                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-950/10 px-4 py-3 text-xs leading-relaxed text-slate-300">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>Why these were filtered out:</strong> Standard scanners flag these
+                    because they sit in your lockfile, but your code never calls them in production.
+                    We’ve already written these justifications into your{" "}
+                    <code className="font-mono text-sky-300">vex.openvex.json</code> download.
+                  </span>
+                </div>
+                <FindingList
+                  findings={prunedFindings}
+                  selectedIndex={selectedIndex}
+                  onSelect={setSelectedIndex}
+                />
+              </>
             )}
           </div>
         </div>
@@ -422,18 +562,22 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
           <div className="space-y-4 pt-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label htmlFor="sbom-filter" className="sr-only">
-                Filter SBOM components
+                Search packages by name, version, or license
               </label>
               <input
                 id="sbom-filter"
                 type="search"
                 value={sbomFilter}
                 onChange={(e) => setSbomFilter(e.target.value)}
-                placeholder="Filter by package name, version, or license..."
-                className="w-full rounded-lg border border-slate-700 bg-[#10131b] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none sm:max-w-sm"
+                placeholder="Search package name, version, or license..."
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="min-h-[42px] w-full rounded-lg border border-slate-700 bg-[#10131b] px-3.5 py-2 text-base text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none sm:max-w-sm sm:text-sm"
               />
               <p className="text-xs text-slate-400">
-                Showing {filteredComponents.length} of {report.components.length} components
+                Showing {filteredComponents.length} of{" "}
+                {report.components.length.toLocaleString("en-US")} packages
               </p>
             </div>
 
@@ -445,16 +589,16 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             >
               <table className="vex-table">
                 <caption id={`${baseId}-sbom-caption`} className="sr-only">
-                  CycloneDX SBOM components for {report.owner}/{report.repo}
+                  Software Bill of Materials components for {report.owner}/{report.repo}
                 </caption>
                 <thead>
                   <tr>
                     <th>Package</th>
                     <th>Version</th>
-                    <th>Reachability</th>
+                    <th>Used in App?</th>
                     <th>License</th>
-                    <th>SHA-512</th>
-                    <th>OSV Vulns</th>
+                    <th>SHA-512 Hash</th>
+                    <th>Known Alerts</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -466,7 +610,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                       <td data-label="Version" className="font-mono text-xs text-slate-400">
                         {comp.version}
                       </td>
-                      <td data-label="Reachability">
+                      <td data-label="Used in App?">
                         <span
                           className={`inline-block rounded px-2 py-0.5 text-xs ${
                             comp.scope === "reachable"
@@ -476,20 +620,24 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                                 : "bg-emerald-500/15 text-emerald-300"
                           }`}
                         >
-                          {comp.scope.replace("_", " ")}
+                          {comp.scope === "reachable"
+                            ? "Yes (runtime)"
+                            : comp.scope === "dev_only"
+                              ? "Dev only"
+                              : "Unreachable"}
                         </span>
                       </td>
                       <td data-label="License" className="font-mono text-xs text-slate-300">
                         {comp.license || "—"}
                       </td>
-                      <td data-label="SHA-512" className="text-xs">
+                      <td data-label="SHA-512 Hash" className="text-xs">
                         {comp.hasSha512 ? (
                           <span className="text-emerald-400">Verified</span>
                         ) : (
                           <span className="text-amber-400">Missing</span>
                         )}
                       </td>
-                      <td data-label="OSV Vulns" className="font-mono text-xs">
+                      <td data-label="Known Alerts" className="font-mono text-xs">
                         {comp.vulnCount > 0 ? (
                           <span className="text-rose-400">{comp.vulnCount}</span>
                         ) : (
@@ -511,18 +659,29 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
           hidden={activeTab !== "hygiene"}
         >
           <div className="space-y-6 pt-5">
+            <p className="text-sm leading-relaxed text-slate-400">
+              EU CRA requires a clear way for security researchers and customers to report bugs.
+              Below is what we found in this repository — plus ready-to-commit files you can copy or
+              download in one click.
+            </p>
+
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[
-                { label: "SECURITY.md (Coordinated Disclosure)", ok: report.hygiene.hasSecurityMd },
-                { label: "RFC 9116 /.well-known/security.txt", ok: report.hygiene.hasSecurityTxt },
-                { label: "Dependabot / Renovate Automation", ok: report.hygiene.hasDependabotOrRenovate },
-                { label: "Open-Source License Inventory", ok: report.hygiene.hasLicense },
+                { label: "SECURITY.md disclosure policy", ok: report.hygiene.hasSecurityMd },
+                { label: "/.well-known/security.txt file", ok: report.hygiene.hasSecurityTxt },
                 {
-                  label: `Deterministic Lockfile (${report.hygiene.lockfileType || "missing"})`,
+                  label: "Automated dependency updates (Dependabot/Renovate)",
+                  ok: report.hygiene.hasDependabotOrRenovate,
+                },
+                { label: "Open-source LICENSE file", ok: report.hygiene.hasLicense },
+                {
+                  label: `Pinned lockfile (${report.hygiene.lockfileType || "missing"})`,
                   ok: report.hygiene.hasLockfile,
                 },
                 {
-                  label: "Container / Self-Hosted Distribution",
+                  label: report.hygiene.hasDockerfile
+                    ? "Dockerfile found (self-hosted distribution)"
+                    : "No Dockerfile detected",
                   ok: report.hygiene.hasDockerfile,
                   neutral: true,
                 },
@@ -532,7 +691,10 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                   className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#10131b] p-4 text-sm"
                 >
                   {item.ok ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-emerald-400"
+                      aria-hidden="true"
+                    />
                   ) : item.neutral ? (
                     <FileCode2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                   ) : (
@@ -544,21 +706,25 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-mono text-sm font-semibold text-slate-100">SECURITY.md</h3>
+              <div className="min-w-0 rounded-xl border border-slate-800 bg-[#10131b] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-mono text-sm font-semibold text-slate-100">SECURITY.md</h3>
+                    <p className="text-xs text-slate-500">Save in the root of your repository</p>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => void copyText("sec-md", securityMd)}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-sky-500/50"
+                      onClick={() => void copyText("sec-md", "SECURITY.md", securityMd)}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
-                      <span>{copiedKey === "sec-md" ? "Copied" : "Copy"}</span>
+                      <span>{copiedKey === "sec-md" ? "Copied!" : "Copy"}</span>
                     </button>
                     <a
                       href={`${apiBase}?format=security-md`}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-sky-500/50"
+                      onClick={() => announceDownload("SECURITY.md")}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>Download</span>
@@ -570,23 +736,29 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                 </pre>
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-mono text-sm font-semibold text-slate-100">
-                    /.well-known/security.txt
-                  </h3>
+              <div className="min-w-0 rounded-xl border border-slate-800 bg-[#10131b] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-mono text-sm font-semibold text-slate-100">
+                      /.well-known/security.txt
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Save under <code className="font-mono">public/.well-known/</code>
+                    </p>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => void copyText("sec-txt", securityTxt)}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-sky-500/50"
+                      onClick={() => void copyText("sec-txt", "security.txt", securityTxt)}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
-                      <span>{copiedKey === "sec-txt" ? "Copied" : "Copy"}</span>
+                      <span>{copiedKey === "sec-txt" ? "Copied!" : "Copy"}</span>
                     </button>
                     <a
                       href={`${apiBase}?format=security-txt`}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-sky-500/50"
+                      onClick={() => announceDownload("security.txt")}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       <span>Download</span>
@@ -619,10 +791,12 @@ function FindingList({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>{findings.length} affected package(s)</span>
+        <span>
+          {findings.length} affected package{findings.length === 1 ? "" : "s"}
+        </span>
         <span className="hidden sm:inline">
-          Tip: Press <kbd className="rounded border border-slate-700 px-1 font-mono">J</kbd> /{" "}
-          <kbd className="rounded border border-slate-700 px-1 font-mono">K</kbd> to step through findings
+          Shortcut: press <kbd className="rounded border border-slate-700 px-1 font-mono">J</kbd> /{" "}
+          <kbd className="rounded border border-slate-700 px-1 font-mono">K</kbd> to step through
         </span>
       </div>
 
@@ -639,9 +813,9 @@ function FindingList({
             }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-sm font-semibold text-slate-100">
+                  <h3 className="break-all font-mono text-sm font-semibold text-slate-100">
                     {finding.packageName}@{finding.version}
                   </h3>
                   <span className={`rounded border px-2 py-0.5 text-xs ${tierInfo.badge}`}>
@@ -653,13 +827,13 @@ function FindingList({
                     </span>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-slate-300">{finding.reason}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{finding.reason}</p>
                 {finding.sampleCalls.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {finding.sampleCalls.map((call) => (
                       <code
                         key={call}
-                        className="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-200"
+                        className="break-all rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-200"
                       >
                         {call}
                       </code>
@@ -667,8 +841,9 @@ function FindingList({
                   </div>
                 )}
               </div>
-              <span className="rounded-md bg-slate-900 px-2.5 py-1 font-mono text-xs text-slate-300">
-                {finding.vulnerabilities.length} vuln{finding.vulnerabilities.length === 1 ? "" : "s"}
+              <span className="shrink-0 rounded-md bg-slate-900 px-2.5 py-1 font-mono text-xs text-slate-300">
+                {finding.vulnerabilities.length} alert
+                {finding.vulnerabilities.length === 1 ? "" : "s"}
               </span>
             </div>
 
@@ -676,7 +851,7 @@ function FindingList({
               {finding.vulnerabilities.map((v) => (
                 <div
                   key={v.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="flex flex-col gap-1.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
@@ -696,14 +871,14 @@ function FindingList({
                     </a>
                     {v.isKev && (
                       <span className="rounded border border-rose-500/60 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-200">
-                        CISA KEV (24h ENISA)
+                        CISA KEV · 24h ENISA
                       </span>
                     )}
                     {v.summary && <span className="text-slate-400">{v.summary}</span>}
                   </div>
                   {v.fixedVersion && (
-                    <span className="font-mono text-[11px] text-emerald-400">
-                      Fix: &gt;= {v.fixedVersion}
+                    <span className="shrink-0 font-mono text-[11px] text-emerald-400">
+                      Fixed in &gt;= {v.fixedVersion}
                     </span>
                   )}
                 </div>

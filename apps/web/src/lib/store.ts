@@ -3,6 +3,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import type { OpenVexDocument, ScanPayload, ScanReport } from "@vexline/shared";
 import { BENCHMARK_REPOS, type BenchmarkSeed } from "./benchmark-catalog";
+import { emitVexlineEvent, stripReportForBroadcast } from "./events";
 
 export { BENCHMARK_REPOS, type BenchmarkSeed };
 
@@ -47,6 +48,25 @@ export function markScanInFlight(
   error?: string
 ): void {
   inFlightScans.set(slugKey(owner, repo), { status, error, updatedAt: Date.now() });
+
+  // Push real-time event immediately to all connected SSE clients
+  const nowIso = new Date().toISOString();
+  if (status === "running") {
+    emitVexlineEvent({
+      type: "scan:started",
+      owner: owner.toLowerCase(),
+      repo: repo.toLowerCase(),
+      timestamp: nowIso,
+    });
+  } else {
+    emitVexlineEvent({
+      type: "scan:failed",
+      owner: owner.toLowerCase(),
+      repo: repo.toLowerCase(),
+      error: error || "Scan failed",
+      timestamp: nowIso,
+    });
+  }
 
   // Also persist running/failed status into Supabase vexline_scans so all tabs & instances see it live
   const supa = getSupabaseConfig();
@@ -156,6 +176,15 @@ async function downloadGzippedSbomFromStorage(
 
 export async function saveScanPayload(payload: ScanPayload): Promise<void> {
   clearScanInFlight(payload.report.owner, payload.report.repo);
+
+  // Notify all connected SSE clients immediately with lightweight summary report
+  emitVexlineEvent({
+    type: "scan:completed",
+    owner: payload.report.owner.toLowerCase(),
+    repo: payload.report.repo.toLowerCase(),
+    report: stripReportForBroadcast(payload.report),
+    timestamp: new Date().toISOString(),
+  });
 
   // 1. Write to local disk cache when writable (fast local dev)
   try {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@vexline/shared";
 import { getCachedReport, markScanInFlight, saveScanPayload } from "@/lib/store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { humanizeError } from "@/lib/errors";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
 
     const data = (await res.json()) as ScanPayload & { error?: string };
     if (!res.ok) {
-      const errMsg = data.error || `Scanner worker returned HTTP ${res.status}`;
+      const errMsg = humanizeError(data.error || `Scanner returned HTTP ${res.status}`, res.status);
       markScanInFlight(repoInfo.owner, repoInfo.repo, "failed", errMsg);
       return NextResponse.json(
         { error: errMsg },
@@ -75,11 +76,11 @@ export async function POST(request: Request) {
     await saveScanPayload(data);
     return NextResponse.json({ report: data.report, cached: false });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not reach scanner worker";
-    markScanInFlight(repoInfo.owner, repoInfo.repo, "failed", message);
+    const friendly = humanizeError(err, 502);
+    markScanInFlight(repoInfo.owner, repoInfo.repo, "failed", friendly);
     return NextResponse.json(
       {
-        error: `Scanner worker error (${message}). Ensure @vexline/worker is running on ${workerUrl}.`,
+        error: friendly,
       },
       { status: 502 }
     );

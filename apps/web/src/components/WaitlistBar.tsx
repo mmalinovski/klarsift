@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, ShieldAlert } from "lucide-react";
+import { humanizeError } from "@/lib/errors";
+import { Spinner } from "./Spinner";
+import { useToast } from "./ToastProvider";
 
 interface WaitlistBarProps {
   repoUrl?: string;
@@ -13,15 +16,28 @@ interface WaitlistBarProps {
 export function WaitlistBar({
   repoUrl,
   source,
-  headline = "Need a 10-year Annex VII Release Vault & 24h ENISA KEV Watch?",
-  subtext = "Our CLI and GitHub Action are free. Join the Cloud Beta for immutable 10-year release archiving, automated multi-version KEV alerts, and copy-ready ENISA SRP filing packs.",
+  headline = "Want automatic 10-year release archiving & 24h ENISA alerts?",
+  subtext = "Our web scanner, CLI, and GitHub Action are free forever. Join the Cloud Beta for private repos, 10-year EU compliance archives, and instant alerts when a new exploit hits an older version you shipped.",
 }: WaitlistBarProps) {
+  const { notify } = useToast();
+  const inputId = useId();
+  const errorId = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setStatus("error");
+      setErrorMsg("Please enter a valid work email address (for example, alex@company.com).");
+      inputRef.current?.focus();
+      return;
+    }
+
     setStatus("loading");
     setErrorMsg("");
 
@@ -29,60 +45,125 @@ export function WaitlistBar({
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, repoUrl, source }),
+        body: JSON.stringify({ email: trimmed, repoUrl, source }),
       });
-      const data = (await res.json()) as { error?: string };
+      let data: { error?: string } = {};
+      try {
+        data = (await res.json()) as { error?: string };
+      } catch {
+        // Handled below
+      }
       if (!res.ok) {
+        const friendly = humanizeError(data.error, res.status);
         setStatus("error");
-        setErrorMsg(data.error || "Could not join waitlist.");
+        setErrorMsg(friendly);
+        notify({
+          variant: "error",
+          title: "Couldn’t save your email",
+          description: friendly,
+        });
         return;
       }
       setStatus("done");
-    } catch {
+      notify({
+        variant: "success",
+        title: "You’re on the early access list",
+        description: "We’ll send your Cloud Beta & GitHub Action setup invite soon.",
+      });
+    } catch (err) {
+      const friendly = humanizeError(err);
       setStatus("error");
-      setErrorMsg("Network error. Please try again.");
+      setErrorMsg(friendly);
+      notify({
+        variant: "error",
+        title: "Connection issue",
+        description: friendly,
+      });
     }
   }
 
   return (
-    <section className="rounded-xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-[#10131b] to-[#10131b] p-5 sm:p-6">
+    <section
+      aria-label="Early access signup"
+      className="rounded-xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-[#10131b] to-[#10131b] p-5 sm:p-6"
+    >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
           <h2 className="text-base font-semibold text-slate-100">{headline}</h2>
-          <p className="mt-1 text-sm text-slate-400">{subtext}</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">{subtext}</p>
         </div>
 
         {status === "done" ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
+          >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>You’re on the list — we’ll send the GitHub Action invite shortly.</span>
+            <span>You’re on the list — we’ll email your invite shortly.</span>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-            <label htmlFor={`waitlist-email-${source}`} className="sr-only">
-              Work email
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto"
+          >
+            <label htmlFor={inputId} className="sr-only">
+              Work email address
             </label>
             <input
-              id={`waitlist-email-${source}`}
+              ref={inputRef}
+              id={inputId}
+              name="email"
               type="email"
               required
+              autoComplete="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="send"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMsg) {
+                  setErrorMsg("");
+                  setStatus("idle");
+                }
+              }}
+              aria-invalid={status === "error"}
+              aria-describedby={errorMsg ? errorId : undefined}
               placeholder="you@company.com"
-              className="w-full rounded-lg border border-slate-700 bg-[#090b10] px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none sm:w-64"
+              className={`min-h-[44px] w-full rounded-xl border bg-[#090b10] px-3.5 py-2 text-base text-slate-100 placeholder:text-slate-500 focus:outline-none sm:w-64 sm:text-sm ${
+                status === "error"
+                  ? "border-rose-500/70 focus:border-rose-400"
+                  : "border-slate-700 focus:border-sky-400"
+              }`}
             />
             <button
               type="submit"
               disabled={status === "loading"}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition hover:bg-sky-400 disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-60"
             >
-              <span>{status === "loading" ? "Saving..." : "Get GitHub Action"}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {status === "loading" ? (
+                <>
+                  <Spinner size="sm" label="Joining waitlist" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <span>Join Cloud Beta</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
             </button>
           </form>
         )}
       </div>
-      {errorMsg && <p className="mt-2 text-xs text-rose-400">{errorMsg}</p>}
+      {errorMsg && (
+        <p id={errorId} role="alert" className="mt-2.5 flex items-center gap-1.5 text-xs text-rose-400">
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{errorMsg}</span>
+        </p>
+      )}
     </section>
   );
 }

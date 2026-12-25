@@ -2,8 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Play, Radio, RefreshCw, Search, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Play,
+  Radio,
+  RefreshCw,
+  Search,
+  XCircle,
+} from "lucide-react";
 import type { ScanReport } from "@vexline/shared";
+import { humanizeError } from "@/lib/errors";
+import type { VexlineEvent } from "@/lib/events";
+import { useLiveEvents } from "@/lib/use-live-events";
+import { Spinner } from "./Spinner";
+import { useToast } from "./ToastProvider";
 
 export type RowStatus = "done" | "running" | "pending" | "failed";
 
@@ -26,7 +39,7 @@ const STATUS_CHIP: Record<RowStatus, { label: string; dot: string; classes: stri
   },
   running: {
     label: "Running",
-    dot: "bg-sky-400 animate-pulse",
+    dot: "bg-sky-400",
     classes: "border-sky-500/40 bg-sky-500/15 text-sky-300",
   },
   pending: {
@@ -46,13 +59,19 @@ function rowKey(owner: string, repo: string): string {
 }
 
 export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[] }) {
+  const { notify } = useToast();
   const [rows, setRows] = useState<BenchmarkRowItem[]>(initialRows);
   const [batchRunning, setBatchRunning] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [changedKeys, setChangedKeys] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | RowStatus>("all");
-  const [sortBy, setSortBy] = useState<"default" | "noise_cut" | "deps" | "reachable" | "status">("default");
+  const [sortBy, setSortBy] = useState<
+    "default" | "noise_cut" | "deps" | "reachable" | "status"
+  >("default");
+
   const localRunningRef = useRef<Set<string>>(new Set());
+  const lastLiveToastRef = useRef<number>(0);
 
   const doneCount = rows.filter((r) => r.status === "done").length;
   const runningCount = rows.filter((r) => r.status === "running").length;
@@ -90,22 +109,37 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
       return (
         `${r.owner}/${r.repo}`.toLowerCase().includes(q) ||
         r.category.toLowerCase().includes(q) ||
-        r.stack.toLowerCase().includes(q)
+        r.stack.toLowerCase().includes(q) ||
+        r.hq.toLowerCase().includes(q)
       );
     });
 
     if (sortBy === "default") return filtered;
-    const statusOrder: Record<RowStatus, number> = { running: 0, done: 1, pending: 2, failed: 3 };
+    const statusOrder: Record<RowStatus, number> = {
+      running: 0,
+      done: 1,
+      pending: 2,
+      failed: 3,
+    };
     return [...filtered].sort((a, b) => {
       if (sortBy === "status") return statusOrder[a.status] - statusOrder[b.status];
       if (sortBy === "noise_cut") {
-        return (b.report?.metrics.noiseReductionPct ?? -1) - (a.report?.metrics.noiseReductionPct ?? -1);
+        return (
+          (b.report?.metrics.noiseReductionPct ?? -1) -
+          (a.report?.metrics.noiseReductionPct ?? -1)
+        );
       }
       if (sortBy === "deps") {
-        return (b.report?.metrics.totalComponents ?? -1) - (a.report?.metrics.totalComponents ?? -1);
+        return (
+          (b.report?.metrics.totalComponents ?? -1) -
+          (a.report?.metrics.totalComponents ?? -1)
+        );
       }
       if (sortBy === "reachable") {
-        return (b.report?.metrics.reachableVulnCount ?? -1) - (a.report?.metrics.reachableVulnCount ?? -1);
+        return (
+          (b.report?.metrics.reachableVulnCount ?? -1) -
+          (a.report?.metrics.reachableVulnCount ?? -1)
+        );
       }
       return 0;
     });
@@ -123,62 +157,167 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
     }, 2400);
   }, []);
 
-  const syncFromServer = useCallback(async () => {
-    try {
-      const res = await fetch("/api/benchmark", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { rows?: BenchmarkRowItem[] };
-      if (!data.rows) return;
+  // Event-driven real-time updates via Server-Sent Events (/api/events)
+  const handleLiveEvent = useCallback(
+    (event: VexlineEvent) => {
+      if (event.type === "connected") return;
+      const k = rowKey(event.owner, event.repo);
 
-      const freshlyChanged: string[] = [];
-      setRows((prev) => {
-        const prevMap = new Map(prev.map((r) => [rowKey(r.owner, r.repo), r]));
-        return data.rows!.map((serverRow) => {
-          const k = rowKey(serverRow.owner, serverRow.repo);
-          const previous = prevMap.get(k);
-          const effectiveStatus: RowStatus =
-            localRunningRef.current.has(k) && serverRow.status !== "done"
-              ? "running"
-              : serverRow.status;
-
-          if (
-            previous &&
-            (previous.status !== effectiveStatus ||
-              previous.report?.scannedAt !== serverRow.report?.scannedAt)
-          ) {
-            freshlyChanged.push(k);
+      if (event.type === "scan:started") {
+        setRows((prev) => {
+          const exists = prev.some((r) => rowKey(r.owner, r.repo) === k);
+          if (exists) {
+            return prev.map((r) =>
+              rowKey(r.owner, r.repo) === k ? { ...r, status: "running", error: undefined } : r
+            );
           }
-
-          return { ...serverRow, status: effectiveStatus };
+          return [
+            {
+              owner: event.owner,
+              repo: event.repo,
+              category: "Community Scanned",
+              hq: "Public GitHub",
+              stack: "JS / TypeScript",
+              status: "running",
+              report: null,
+            },
+            ...prev,
+          ];
         });
-      });
+        flashChanged([k]);
+      } else if (event.type === "scan:completed") {
+        localRunningRef.current.delete(k);
+        setRows((prev) => {
+          const exists = prev.some((r) => rowKey(r.owner, r.repo) === k);
+          if (exists) {
+            return prev.map((r) =>
+              rowKey(r.owner, r.repo) === k
+                ? { ...r, status: "done", report: event.report, error: undefined }
+                : r
+            );
+          }
+          return [
+            {
+              owner: event.owner,
+              repo: event.repo,
+              category: "Community Scanned",
+              hq: "Public GitHub",
+              stack: "JS / TypeScript",
+              status: "done",
+              report: event.report,
+            },
+            ...prev,
+          ];
+        });
+        flashChanged([k]);
 
-      if (freshlyChanged.length > 0) {
-        flashChanged(freshlyChanged);
+        // Throttle live completion toasts so batch scans stay calm
+        const now = Date.now();
+        if (now - lastLiveToastRef.current > 3500) {
+          lastLiveToastRef.current = now;
+          notify({
+            id: `live-done-${k}`,
+            variant: "success",
+            title: `${event.owner}/${event.repo} finished scanning`,
+            description: `${event.report.metrics.noiseReductionPct}% false alarms cut (${event.report.metrics.rawVulnCount} raw → ${event.report.metrics.reachableVulnCount} reachable).`,
+            actionLabel: "View report",
+            actionHref: `/report/${encodeURIComponent(event.owner)}/${encodeURIComponent(event.repo)}`,
+          });
+        }
+      } else if (event.type === "scan:failed") {
+        localRunningRef.current.delete(k);
+        setRows((prev) =>
+          prev.map((r) =>
+            rowKey(r.owner, r.repo) === k
+              ? { ...r, status: r.report ? "done" : "failed", error: humanizeError(event.error) }
+              : r
+          )
+        );
+        flashChanged([k]);
       }
-    } catch {
-      // Silent retry on next poll
-    }
-  }, [flashChanged]);
+    },
+    [flashChanged, notify]
+  );
 
+  const connectionState = useLiveEvents(handleLiveEvent);
+
+  const syncFromServer = useCallback(
+    async (manual = false) => {
+      if (manual) setSyncing(true);
+      try {
+        const res = await fetch("/api/benchmark", { cache: "no-store" });
+        if (!res.ok) {
+          if (manual) {
+            notify({
+              variant: "error",
+              title: "Couldn’t refresh benchmark",
+              description: "The server didn’t respond in time. Try again in a moment.",
+            });
+          }
+          return;
+        }
+        const data = (await res.json()) as { rows?: BenchmarkRowItem[] };
+        if (!data.rows) return;
+
+        const freshlyChanged: string[] = [];
+        setRows((prev) => {
+          const prevMap = new Map(prev.map((r) => [rowKey(r.owner, r.repo), r]));
+          return data.rows!.map((serverRow) => {
+            const k = rowKey(serverRow.owner, serverRow.repo);
+            const previous = prevMap.get(k);
+            const effectiveStatus: RowStatus =
+              localRunningRef.current.has(k) && serverRow.status !== "done"
+                ? "running"
+                : serverRow.status;
+
+            if (
+              previous &&
+              (previous.status !== effectiveStatus ||
+                previous.report?.scannedAt !== serverRow.report?.scannedAt)
+            ) {
+              freshlyChanged.push(k);
+            }
+
+            return { ...serverRow, status: effectiveStatus };
+          });
+        });
+
+        if (freshlyChanged.length > 0) {
+          flashChanged(freshlyChanged);
+        }
+        if (manual) {
+          notify({
+            id: "benchmark-refreshed",
+            variant: "info",
+            title: "Benchmark is up to date",
+            description: `Showing ${data.rows.length} repositories.`,
+          });
+        }
+      } catch {
+        if (manual) {
+          notify({
+            variant: "error",
+            title: "Connection issue",
+            description: "Check your internet connection and try refreshing again.",
+          });
+        }
+      } finally {
+        if (manual) setSyncing(false);
+      }
+    },
+    [flashChanged, notify]
+  );
+
+  // Re-sync gently only when tab wakes up from background
   useEffect(() => {
-    const intervalMs = runningCount > 0 || batchRunning ? 3000 : 10000;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void syncFromServer();
-    }, intervalMs);
-
-    const onFocusOrVisible = () => {
-      if (document.visibilityState === "visible") void syncFromServer();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncFromServer(false);
     };
-    window.addEventListener("focus", onFocusOrVisible);
-    document.addEventListener("visibilitychange", onFocusOrVisible);
-
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocusOrVisible);
-      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [runningCount, batchRunning, syncFromServer]);
+  }, [syncFromServer]);
 
   async function scanSingle(owner: string, repo: string, forceRefresh = false) {
     const k = rowKey(owner, repo);
@@ -199,18 +338,29 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
           forceRefresh,
         }),
       });
-      const data = (await res.json()) as { report?: ScanReport; error?: string };
+      let data: { report?: ScanReport; error?: string } = {};
+      try {
+        data = (await res.json()) as { report?: ScanReport; error?: string };
+      } catch {
+        // Handled below
+      }
       localRunningRef.current.delete(k);
 
       if (!res.ok || !data.report) {
+        const friendly = humanizeError(data.error, res.status);
         setRows((prev) =>
           prev.map((r) =>
             rowKey(r.owner, r.repo) === k
-              ? { ...r, status: "failed", error: data.error || `HTTP ${res.status}` }
+              ? { ...r, status: r.report ? "done" : "failed", error: friendly }
               : r
           )
         );
         flashChanged([k]);
+        notify({
+          variant: "error",
+          title: `Couldn’t scan ${owner}/${repo}`,
+          description: friendly,
+        });
         return;
       }
 
@@ -222,23 +372,37 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         )
       );
       flashChanged([k]);
-    } catch {
+    } catch (err) {
       localRunningRef.current.delete(k);
+      const friendly = humanizeError(err);
       setRows((prev) =>
         prev.map((r) =>
           rowKey(r.owner, r.repo) === k
-            ? { ...r, status: "failed", error: "Network error" }
+            ? { ...r, status: r.report ? "done" : "failed", error: friendly }
             : r
         )
       );
       flashChanged([k]);
+      notify({
+        variant: "error",
+        title: `Connection failed for ${owner}/${repo}`,
+        description: friendly,
+      });
     }
   }
 
   async function scanAllPending() {
+    const targets = rows.filter((r) => r.status === "pending" || r.status === "failed");
+    if (targets.length === 0) return;
+
     setBatchRunning(true);
+    notify({
+      variant: "info",
+      title: `Scanning ${targets.length} remaining repo${targets.length === 1 ? "" : "s"}`,
+      description: "Rows will flip to Done live as each scan finishes.",
+    });
+
     try {
-      const targets = rows.filter((r) => r.status === "pending" || r.status === "failed");
       for (const target of targets) {
         await scanSingle(target.owner, target.repo, false);
       }
@@ -249,306 +413,415 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
 
   return (
     <div className="space-y-5">
-      {/* Aggregate Industry Stats Strip */}
+      {/* Aggregate Stats Strip */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs text-slate-400">Repos Benchmarked</div>
+          <div className="text-xs font-medium text-slate-400">Repositories Scanned</div>
           <div className="mt-1.5 font-mono text-2xl font-bold text-slate-100">
             {aggregates.scannedCount} / {rows.length}
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            {aggregates.totalDeps.toLocaleString("en-US")} total SBOM components
+            {aggregates.totalDeps.toLocaleString("en-US")} packages inventoried in SBOMs
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs text-slate-400">Total Raw → Reachable CVEs</div>
+          <div className="text-xs font-medium text-slate-400">Raw → Reachable Alerts</div>
           <div className="mt-1.5 font-mono text-2xl font-bold text-sky-400">
             {aggregates.totalRaw.toLocaleString("en-US")} →{" "}
             {aggregates.totalReach.toLocaleString("en-US")}
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            {(aggregates.totalRaw - aggregates.totalReach).toLocaleString("en-US")} unreachable CVEs pruned
+            {(aggregates.totalRaw - aggregates.totalReach).toLocaleString("en-US")} false alarms
+            filtered out
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs text-slate-400">Aggregate Noise Cut</div>
+          <div className="text-xs font-medium text-slate-400">Average False-Alarm Cut</div>
           <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-400">
             {aggregates.overallCut}%
           </div>
-          <div className="mt-1 text-xs text-slate-500">Zero-install TS AST + graph pruning</div>
+          <div className="mt-1 text-xs text-slate-500">
+            Proved unreachable straight from source code
+          </div>
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs text-slate-400">RFC 9116 security.txt</div>
+          <div className="text-xs font-medium text-slate-400">Have security.txt</div>
           <div className="mt-1.5 font-mono text-2xl font-bold text-amber-400">
             {aggregates.secTxtCount} / {aggregates.scannedCount || 1}
           </div>
-          <div className="mt-1 text-xs text-slate-500">Most self-hosted apps miss security.txt</div>
+          <div className="mt-1 text-xs text-slate-500">
+            Almost all self-hosted apps still miss this file
+          </div>
         </div>
       </div>
 
-      {/* Controls: Status Chips + Search + Queue Button */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* Filter Chips + Live Connection Status + Search / Sort */}
+      <search className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
           <button
             type="button"
             onClick={() => setStatusFilter("all")}
-            className={`rounded-full border px-2.5 py-1 font-mono transition ${
+            className={`min-h-[34px] rounded-full border px-3 py-1 font-mono transition ${
               statusFilter === "all"
                 ? "border-slate-500 bg-slate-800 text-slate-100"
                 : "border-slate-800 bg-[#10131b] text-slate-400 hover:text-slate-200"
             }`}
           >
-            All: {rows.length}
+            All ({rows.length})
           </button>
+
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "done" ? "all" : "done")}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono transition ${
+            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono transition ${
               statusFilter === "done"
                 ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
                 : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
             }`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            Done: {doneCount}
+            Done ({doneCount})
           </button>
+
           {runningCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 font-mono text-sky-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" aria-hidden="true" />
-              Running: {runningCount}
-            </span>
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === "running" ? "all" : "running")}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono transition ${
+                statusFilter === "running"
+                  ? "border-sky-400 bg-sky-500/25 text-sky-200"
+                  : "border-sky-500/40 bg-sky-500/15 text-sky-300"
+              }`}
+            >
+              <Spinner size="xs" label="Scans running" />
+              Running ({runningCount})
+            </button>
           )}
+
           {pendingCount > 0 && (
             <button
               type="button"
               onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono transition ${
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono transition ${
                 statusFilter === "pending"
                   ? "border-amber-400 bg-amber-500/20 text-amber-200"
                   : "border-amber-500/30 bg-amber-500/10 text-amber-300"
               }`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400/80" aria-hidden="true" />
-              Pending: {pendingCount}
+              Pending ({pendingCount})
             </button>
           )}
+
           {failedCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-mono text-rose-300">
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === "failed" ? "all" : "failed")}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono transition ${
+                statusFilter === "failed"
+                  ? "border-rose-400 bg-rose-500/20 text-rose-200"
+                  : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+              }`}
+            >
               <span className="h-1.5 w-1.5 rounded-full bg-rose-400" aria-hidden="true" />
-              Failed: {failedCount}
-            </span>
+              Failed ({failedCount})
+            </button>
           )}
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-            <Radio className="h-3 w-3 text-emerald-500/70" aria-hidden="true" />
-            <span>Auto-syncing</span>
+
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-[#10131b] px-2.5 py-1 text-[11px] text-slate-400"
+            title="Live event stream updates rows automatically when scans start or finish"
+          >
+            {connectionState === "connected" ? (
+              <>
+                <Radio className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <span>Live updates on</span>
+              </>
+            ) : (
+              <>
+                <Spinner size="xs" label="Connecting to live updates" />
+                <span>{connectionState === "connecting" ? "Connecting..." : "Reconnecting..."}</span>
+              </>
+            )}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative flex-1 sm:w-56 sm:flex-none">
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
             <label htmlFor="benchmark-search" className="sr-only">
-              Filter benchmark repositories
+              Search repositories by name, category, or stack
             </label>
             <input
               id="benchmark-search"
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter repo or category..."
-              className="w-full rounded-lg border border-slate-800 bg-[#10131b] py-1.5 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              placeholder="Search repo or category..."
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="min-h-[40px] w-full rounded-lg border border-slate-800 bg-[#10131b] py-1.5 pr-3 pl-9 text-base text-slate-200 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none sm:text-xs"
             />
           </div>
 
-          <label htmlFor="benchmark-sort" className="sr-only">
-            Sort benchmark table
-          </label>
-          <select
-            id="benchmark-sort"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="rounded-lg border border-slate-800 bg-[#10131b] px-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-400 focus:outline-none"
-          >
-            <option value="default">Sort: Featured</option>
-            <option value="noise_cut">Sort: Highest Noise Cut</option>
-            <option value="deps">Sort: Most SBOM Deps</option>
-            <option value="reachable">Sort: Most Reachable CVEs</option>
-            <option value="status">Sort: Running / Done First</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <label htmlFor="benchmark-sort" className="sr-only">
+              Sort repositories
+            </label>
+            <select
+              id="benchmark-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="min-h-[40px] flex-1 rounded-lg border border-slate-800 bg-[#10131b] px-3 py-1.5 text-sm text-slate-200 focus:border-sky-400 focus:outline-none sm:flex-none sm:text-xs"
+            >
+              <option value="default">Sort: Featured</option>
+              <option value="noise_cut">Sort: Biggest Noise Cut</option>
+              <option value="deps">Sort: Most Packages</option>
+              <option value="reachable">Sort: Most Real Alerts</option>
+              <option value="status">Sort: Active / Done First</option>
+            </select>
 
-          {(pendingCount > 0 || failedCount > 0) && (
             <button
               type="button"
-              disabled={batchRunning}
-              onClick={() => void scanAllPending()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
+              disabled={syncing}
+              onClick={() => void syncFromServer(true)}
+              aria-label="Refresh benchmark list"
+              title="Refresh benchmark list"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-800 bg-[#10131b] text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300 disabled:opacity-50"
             >
-              <Play className="h-3 w-3" aria-hidden="true" />
-              <span>{batchRunning ? "Scanning queue..." : "Scan Pending"}</span>
+              {syncing ? (
+                <Spinner size="xs" label="Refreshing" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
             </button>
-          )}
+
+            {(pendingCount > 0 || failedCount > 0) && (
+              <button
+                type="button"
+                disabled={batchRunning}
+                onClick={() => void scanAllPending()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
+              >
+                {batchRunning ? (
+                  <>
+                    <Spinner size="xs" label="Scanning remaining repositories" />
+                    <span>Scanning...</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    <span>Retry Remaining</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </search>
 
-      <div
-        tabIndex={0}
-        role="region"
-        aria-labelledby="benchmark-table-caption"
-        className="vex-table-wrapper"
-      >
-        <table className="vex-table">
-          <caption id="benchmark-table-caption" className="sr-only">
-            EU Cyber Resilience Act readiness benchmark for self-hosted JS/TS repositories
-          </caption>
-          <thead>
-            <tr>
-              <th>Repository</th>
-              <th>Status</th>
-              <th>SBOM Deps</th>
-              <th>Raw → Reachable CVEs</th>
-              <th>Noise Cut</th>
-              <th>SECURITY.md</th>
-              <th>security.txt</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleRows.map((row) => {
-              const k = rowKey(row.owner, row.repo);
-              const rep = row.report;
-              const chip = STATUS_CHIP[row.status];
-              const isRecentlyChanged = changedKeys.has(k);
-              const href = `/report/${encodeURIComponent(row.owner)}/${encodeURIComponent(row.repo)}`;
+      {/* Empty Search / Filter State */}
+      {visibleRows.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-[#10131b] p-8 text-center">
+          <p className="text-sm font-medium text-slate-200">No repositories match those filters</p>
+          <p className="mt-1 text-xs text-slate-400">
+            Try clearing your search or switching back to all statuses.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setStatusFilter("all");
+            }}
+            className="mt-4 inline-flex min-h-[38px] items-center rounded-lg border border-slate-700 bg-slate-900 px-4 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/50"
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="benchmark-table-caption"
+          className="vex-table-wrapper"
+        >
+          <table className="vex-table">
+            <caption id="benchmark-table-caption" className="sr-only">
+              EU Cyber Resilience Act readiness benchmark for self-hosted JavaScript and TypeScript
+              repositories
+            </caption>
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Status</th>
+                <th>Packages</th>
+                <th>Raw → Real Alerts</th>
+                <th>Noise Cut</th>
+                <th>SECURITY.md</th>
+                <th>security.txt</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row) => {
+                const k = rowKey(row.owner, row.repo);
+                const rep = row.report;
+                const chip = STATUS_CHIP[row.status];
+                const isRecentlyChanged = changedKeys.has(k);
+                const href = `/report/${encodeURIComponent(row.owner)}/${encodeURIComponent(row.repo)}`;
 
-              return (
-                <tr
-                  key={k}
-                  className={isRecentlyChanged ? "bg-sky-500/10 transition-colors duration-700" : ""}
-                >
-                  <th scope="row" className="font-mono text-xs text-slate-100">
-                    <div>
-                      {row.owner}/{row.repo}
-                    </div>
-                    <div className="mt-0.5 font-sans text-[11px] font-normal text-slate-500">
-                      {row.category} • {row.hq}
-                    </div>
-                  </th>
-                  <td data-label="Status">
-                    <span
-                      title={row.error || chip.label}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all ${chip.classes}`}
+                return (
+                  <tr
+                    key={k}
+                    className={
+                      isRecentlyChanged ? "bg-sky-500/10 transition-colors duration-700" : ""
+                    }
+                  >
+                    <th scope="row" className="font-mono text-xs text-slate-100">
+                      <div>
+                        {row.owner}/{row.repo}
+                      </div>
+                      <div className="mt-0.5 font-sans text-[11px] font-normal text-slate-500">
+                        {row.category} · {row.hq}
+                      </div>
+                    </th>
+                    <td data-label="Status">
+                      <span
+                        title={row.error || chip.label}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all ${chip.classes}`}
+                      >
+                        {row.status === "running" ? (
+                          <Spinner size="xs" label={`Scanning ${row.owner}/${row.repo}`} />
+                        ) : (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${chip.dot}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{chip.label}</span>
+                      </span>
+                    </td>
+                    <td data-label="Packages" className="font-mono text-xs text-slate-300">
+                      {rep ? rep.metrics.totalComponents.toLocaleString("en-US") : "—"}
+                    </td>
+                    <td
+                      data-label="Raw → Real Alerts"
+                      className="whitespace-nowrap font-mono text-xs"
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${chip.dot}`} aria-hidden="true" />
-                      <span>{chip.label}</span>
-                    </span>
-                  </td>
-                  <td data-label="SBOM Deps" className="font-mono text-xs text-slate-300">
-                    {rep ? rep.metrics.totalComponents.toLocaleString("en-US") : "—"}
-                  </td>
-                  <td data-label="Raw → Reachable CVEs" className="whitespace-nowrap font-mono text-xs">
-                    {rep ? (
-                      <span>
-                        <span className="text-slate-400">{rep.metrics.rawVulnCount}</span>
-                        {" → "}
-                        <span
-                          className={
-                            rep.metrics.reachableVulnCount > 0
-                              ? "font-semibold text-rose-400"
-                              : "font-semibold text-emerald-400"
-                          }
-                        >
-                          {rep.metrics.reachableVulnCount}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-500">—</span>
-                    )}
-                  </td>
-                  <td data-label="Noise Cut" className="font-mono text-xs">
-                    {rep ? (
-                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
-                        {rep.metrics.noiseReductionPct}%
-                      </span>
-                    ) : (
-                      <span className="text-slate-500">—</span>
-                    )}
-                  </td>
-                  <td data-label="SECURITY.md">
-                    {rep ? (
-                      rep.hygiene.hasSecurityMd ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-label="Present" />
-                      ) : (
-                        <XCircle className="h-4 w-4 text-rose-400" aria-label="Missing" />
-                      )
-                    ) : (
-                      <span className="text-xs text-slate-500">—</span>
-                    )}
-                  </td>
-                  <td data-label="security.txt">
-                    {rep ? (
-                      rep.hygiene.hasSecurityTxt ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-label="Present" />
-                      ) : (
-                        <XCircle className="h-4 w-4 text-rose-400" aria-label="Missing" />
-                      )
-                    ) : (
-                      <span className="text-xs text-slate-500">—</span>
-                    )}
-                  </td>
-                  <td data-label="Action">
-                    <div className="flex items-center gap-1.5">
                       {rep ? (
-                        <>
-                          <Link
-                            href={href}
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-700 bg-[#090b10] px-2.5 py-1 text-xs text-sky-300 transition hover:border-sky-500/60"
+                        <span>
+                          <span className="text-slate-400">{rep.metrics.rawVulnCount}</span>
+                          {" → "}
+                          <span
+                            className={
+                              rep.metrics.reachableVulnCount > 0
+                                ? "font-semibold text-rose-400"
+                                : "font-semibold text-emerald-400"
+                            }
                           >
-                            <span>View Report</span>
-                            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                          </Link>
+                            {rep.metrics.reachableVulnCount}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td data-label="Noise Cut" className="font-mono text-xs">
+                      {rep ? (
+                        <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+                          {rep.metrics.noiseReductionPct}%
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td data-label="SECURITY.md">
+                      {rep ? (
+                        rep.hygiene.hasSecurityMd ? (
+                          <CheckCircle2
+                            className="h-4 w-4 text-emerald-400"
+                            aria-label="Present"
+                          />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-rose-400" aria-label="Missing" />
+                        )
+                      ) : (
+                        <span className="text-xs text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td data-label="security.txt">
+                      {rep ? (
+                        rep.hygiene.hasSecurityTxt ? (
+                          <CheckCircle2
+                            className="h-4 w-4 text-emerald-400"
+                            aria-label="Present"
+                          />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-rose-400" aria-label="Missing" />
+                        )
+                      ) : (
+                        <span className="text-xs text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td data-label="Action">
+                      <div className="flex items-center gap-1.5">
+                        {rep ? (
+                          <>
+                            <Link
+                              href={href}
+                              className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-lg border border-slate-700 bg-[#090b10] px-3 py-1 text-xs font-medium text-sky-300 transition hover:border-sky-500/60"
+                            >
+                              <span>Open Report</span>
+                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                            </Link>
+                            <button
+                              type="button"
+                              disabled={row.status === "running"}
+                              aria-label={`Rescan ${row.owner}/${row.repo}`}
+                              title="Run a fresh scan"
+                              onClick={() => void scanSingle(row.owner, row.repo, true)}
+                              className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-slate-800 bg-[#090b10] text-slate-400 transition hover:text-slate-200 disabled:opacity-40"
+                            >
+                              {row.status === "running" ? (
+                                <Spinner size="xs" label="Rescanning" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          </>
+                        ) : (
                           <button
                             type="button"
                             disabled={row.status === "running"}
-                            aria-label={`Rescan ${row.owner}/${row.repo}`}
-                            onClick={() => void scanSingle(row.owner, row.repo, true)}
-                            className="rounded-md border border-slate-800 bg-[#090b10] p-1 text-slate-400 transition hover:text-slate-200 disabled:opacity-40"
+                            onClick={() => void scanSingle(row.owner, row.repo, false)}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-60"
                           >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${row.status === "running" ? "animate-spin" : ""}`}
-                              aria-hidden="true"
-                            />
+                            {row.status === "running" && <Spinner size="xs" label="Scanning" />}
+                            <span>
+                              {row.status === "running"
+                                ? "Scanning..."
+                                : row.status === "failed"
+                                  ? "Try Again"
+                                  : "Scan Now"}
+                            </span>
                           </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={row.status === "running"}
-                          onClick={() => void scanSingle(row.owner, row.repo, false)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
-                        >
-                          <span>
-                            {row.status === "running"
-                              ? "Scanning..."
-                              : row.status === "failed"
-                                ? "Retry"
-                                : "Scan Now"}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

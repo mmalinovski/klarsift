@@ -122,7 +122,8 @@ body {
     }
     .bg-\[\#10131b\],
     .bg-slate-900,
-    .bg-slate-900\/70 {
+    .bg-slate-900\/70,
+    .bg-slate-900\/60 {
       background-color: #ffffff !important;
     }
     .bg-slate-800,
@@ -280,6 +281,188 @@ body {
   }
 }
 
+/* Focus indicator consistency across interactive controls */
+:where(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Native indeterminate <progress> spinner (Modern Web Guidance pattern) */
+@property --vex-arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --vex-arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 165deg;
+}
+
+@property --vex-dash-anim {
+  syntax: "*";
+  inherits: false;
+  initial-value: , vex-spinner-dash 2.2s ease-in-out infinite;
+}
+
+progress.vex-spinner:indeterminate::-webkit-progress-bar,
+progress.vex-spinner:indeterminate::-webkit-progress-value,
+progress.vex-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.vex-spinner:indeterminate {
+  --_from: calc(90deg + var(--vex-arc-start, 0deg));
+  --_to: calc(90deg + var(--vex-arc-end, 165deg));
+  --size: 16px;
+  --thickness: 2px;
+  --spinner-color: var(--accent);
+  --track-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  --_used-duration: 1.05s;
+
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  vertical-align: middle;
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness) * 2);
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  animation: vex-spinner-rotate var(--_used-duration) linear infinite var(--vex-dash-anim, );
+}
+
+progress.vex-spinner.vex-spinner-xs:indeterminate {
+  --size: 12px;
+  --thickness: 1.75px;
+}
+
+progress.vex-spinner.vex-spinner-sm:indeterminate {
+  --size: 16px;
+  --thickness: 2px;
+}
+
+progress.vex-spinner.vex-spinner-md:indeterminate {
+  --size: 24px;
+  --thickness: 2.5px;
+}
+
+progress.vex-spinner.vex-spinner-lg:indeterminate {
+  --size: 36px;
+  --thickness: 3px;
+}
+
+@keyframes vex-spinner-rotate {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes vex-spinner-dash {
+  from {
+    --vex-arc-start: 0deg;
+    --vex-arc-end: 25deg;
+  }
+  50% {
+    --vex-arc-start: 95deg;
+    --vex-arc-end: 335deg;
+  }
+  to {
+    --vex-arc-start: 360deg;
+    --vex-arc-end: 385deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.vex-spinner:indeterminate {
+    --_used-duration: 5s;
+    --vex-dash-anim: ;
+    --vex-arc-end: 158deg;
+  }
+}
+
+/* Top-layer manual popover toast region (Modern Web Guidance pattern) */
+.vex-toast-stack {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  inline-size: min(24rem, calc(100dvw - 2rem));
+  max-inline-size: calc(100dvw - 2rem);
+}
+
+.vex-toast-stack:not(:is(:popover-open, .\:popover-open)) {
+  display: flex;
+}
+
+.vex-toast-stack:empty {
+  display: none;
+}
+
+.vex-toast {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 200ms ease, translate 200ms ease, display 200ms ease, overlay 200ms ease;
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .vex-toast {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vex-toast {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .vex-toast-stack {
+    inset: auto 0.75rem 0.75rem 0.75rem;
+    inline-size: auto;
+    max-inline-size: calc(100dvw - 1.5rem);
+  }
+}
+
 /* Accessible tablist underline indicator (works in Forced Colors Mode) */
 .vex-tablist {
   display: flex;
@@ -360,6 +543,10 @@ body {
 }
 
 @container (width < 640px) {
+  .vex-table-wrapper {
+    max-block-size: none;
+  }
+
   .vex-table,
   .vex-table thead,
   .vex-table tbody,
@@ -376,17 +563,40 @@ body {
   .vex-table tr {
     margin-block-end: 0.75rem;
     border-bottom: 2px solid var(--border-subtle);
+    padding-block-end: 0.5rem;
+  }
+
+  .vex-table tr:last-child {
+    margin-block-end: 0;
+    border-bottom: 0;
   }
 
   .vex-table tbody th {
-    position: sticky;
-    inset-block-start: 0;
+    position: static;
     background: var(--surface-2);
+    border-bottom: 1px solid var(--border-subtle);
+    word-break: break-word;
+  }
+
+  .vex-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-bottom: 1px dashed color-mix(in srgb, var(--border-subtle) 65%, transparent);
+  }
+
+  .vex-table td:last-child {
+    border-bottom: 0;
+    padding-top: 0.65rem;
   }
 
   .vex-table td[data-label]::before {
-    content: attr(data-label) ": ";
+    content: attr(data-label);
     color: var(--text-muted);
     font-weight: 500;
+    font-size: 0.75rem;
+    flex-shrink: 0;
   }
 }
