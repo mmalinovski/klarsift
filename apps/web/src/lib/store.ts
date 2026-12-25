@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import type { OpenVexDocument, ScanPayload, ScanReport } from "@vexline/shared";
+import { BENCHMARK_REPOS, type BenchmarkSeed } from "./benchmark-catalog";
+
+export { BENCHMARK_REPOS, type BenchmarkSeed };
 
 const DATA_ROOT = path.resolve(process.cwd(), "../../.vexline-data");
 const SCANS_DIR = path.join(DATA_ROOT, "scans");
@@ -95,50 +98,11 @@ function supabaseHeaders(key: string, extra?: Record<string, string>): Record<st
   };
 }
 
-export interface BenchmarkSeed {
-  owner: string;
-  repo: string;
-  category: string;
-  hq: string;
-  stack: string;
-}
-
 export interface LiveBenchmarkRow extends BenchmarkSeed {
   status: LiveScanStatus;
   error?: string;
   report: ScanReport | null;
 }
-
-export const BENCHMARK_REPOS: BenchmarkSeed[] = [
-  { owner: "umami-software", repo: "umami", category: "Analytics", hq: "US / Global", stack: "Next.js / TS" },
-  { owner: "directus", repo: "directus", category: "Headless CMS", hq: "US / EU", stack: "Node.js / TS" },
-  { owner: "langfuse", repo: "langfuse", category: "LLM Observability", hq: "Germany (EU)", stack: "Next.js / TS" },
-  { owner: "calcom", repo: "cal.com", category: "Scheduling", hq: "Global", stack: "Next.js / TS" },
-  { owner: "n8n-io", repo: "n8n", category: "Workflow Automation", hq: "Germany (EU)", stack: "Node.js / TS" },
-  { owner: "nocodb", repo: "nocodb", category: "No-Code Database", hq: "Global", stack: "Node.js / TS" },
-  { owner: "louislam", repo: "uptime-kuma", category: "Monitoring", hq: "Global", stack: "Node.js / Vue" },
-  { owner: "formbricks", repo: "formbricks", category: "Surveys & Forms", hq: "Germany (EU)", stack: "Next.js / TS" },
-  { owner: "twentyhq", repo: "twenty", category: "Open-Source CRM", hq: "France (EU)", stack: "NestJS / TS" },
-  { owner: "documenso", repo: "documenso", category: "Document Signing", hq: "Global", stack: "Next.js / TS" },
-  { owner: "strapi", repo: "strapi", category: "Headless CMS", hq: "France (EU)", stack: "Node.js / TS" },
-  { owner: "TryGhost", repo: "Ghost", category: "Publishing", hq: "Singapore / EU", stack: "Node.js / JS" },
-  { owner: "medusajs", repo: "medusa", category: "Commerce Engine", hq: "Denmark (EU)", stack: "Node.js / TS" },
-  { owner: "payloadcms", repo: "payload", category: "Headless CMS", hq: "US / Global", stack: "Next.js / TS" },
-  { owner: "activepieces", repo: "activepieces", category: "Workflow Automation", hq: "Global", stack: "Node.js / TS" },
-  { owner: "hoppscotch", repo: "hoppscotch", category: "API Platform", hq: "Global", stack: "NestJS / Vue" },
-  { owner: "logto-io", repo: "logto", category: "Auth & IAM", hq: "Global", stack: "Node.js / TS" },
-  { owner: "excalidraw", repo: "excalidraw", category: "Whiteboard App", hq: "Global", stack: "React / TS" },
-  { owner: "triggerdotdev", repo: "trigger.dev", category: "Background Jobs", hq: "UK / Europe", stack: "Remix / TS" },
-  { owner: "dubinc", repo: "dub", category: "Link Attribution", hq: "US / Global", stack: "Next.js / TS" },
-  { owner: "openstatusHQ", repo: "openstatus", category: "Monitoring", hq: "Europe", stack: "Next.js / TS" },
-  { owner: "outline", repo: "outline", category: "Knowledge Base", hq: "Global", stack: "Node.js / TS" },
-  { owner: "novuhq", repo: "novu", category: "Notifications", hq: "Global", stack: "NestJS / TS" },
-  { owner: "actualbudget", repo: "actual", category: "Local-First Finance", hq: "Global", stack: "Node / Electron" },
-  { owner: "baptisteArno", repo: "typebot.io", category: "Chatbot Builder", hq: "France (EU)", stack: "Next.js / TS" },
-  { owner: "immich-app", repo: "immich", category: "Self-Hosted Media", hq: "Global", stack: "NestJS / Svelte" },
-  { owner: "hey-api", repo: "openapi-ts", category: "API Tooling", hq: "Europe", stack: "TypeScript" },
-  { owner: "apitable", repo: "apitable", category: "Spreadsheet DB", hq: "Global", stack: "Node.js / TS" },
-];
 
 async function uploadGzippedSbomToStorage(
   supa: { url: string; key: string },
@@ -369,7 +333,7 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
         select: "owner,repo,report_json,created_at",
         status: "eq.done",
         order: "created_at.desc",
-        limit: "200",
+        limit: "500",
       });
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
         headers: supabaseHeaders(supa.key),

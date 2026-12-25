@@ -51,6 +51,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
   const [changedKeys, setChangedKeys] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | RowStatus>("all");
+  const [sortBy, setSortBy] = useState<"default" | "noise_cut" | "deps" | "reachable" | "status">("default");
   const localRunningRef = useRef<Set<string>>(new Set());
 
   const doneCount = rows.filter((r) => r.status === "done").length;
@@ -83,7 +84,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
 
   const visibleRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return rows.filter((r) => {
+    const filtered = rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -92,7 +93,23 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         r.stack.toLowerCase().includes(q)
       );
     });
-  }, [rows, searchQuery, statusFilter]);
+
+    if (sortBy === "default") return filtered;
+    const statusOrder: Record<RowStatus, number> = { running: 0, done: 1, pending: 2, failed: 3 };
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "status") return statusOrder[a.status] - statusOrder[b.status];
+      if (sortBy === "noise_cut") {
+        return (b.report?.metrics.noiseReductionPct ?? -1) - (a.report?.metrics.noiseReductionPct ?? -1);
+      }
+      if (sortBy === "deps") {
+        return (b.report?.metrics.totalComponents ?? -1) - (a.report?.metrics.totalComponents ?? -1);
+      }
+      if (sortBy === "reachable") {
+        return (b.report?.metrics.reachableVulnCount ?? -1) - (a.report?.metrics.reachableVulnCount ?? -1);
+      }
+      return 0;
+    });
+  }, [rows, searchQuery, statusFilter, sortBy]);
 
   const flashChanged = useCallback((keys: string[]) => {
     if (keys.length === 0) return;
@@ -348,6 +365,22 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
               className="w-full rounded-lg border border-slate-800 bg-[#10131b] py-1.5 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
           </div>
+
+          <label htmlFor="benchmark-sort" className="sr-only">
+            Sort benchmark table
+          </label>
+          <select
+            id="benchmark-sort"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="rounded-lg border border-slate-800 bg-[#10131b] px-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-400 focus:outline-none"
+          >
+            <option value="default">Sort: Featured</option>
+            <option value="noise_cut">Sort: Highest Noise Cut</option>
+            <option value="deps">Sort: Most SBOM Deps</option>
+            <option value="reachable">Sort: Most Reachable CVEs</option>
+            <option value="status">Sort: Running / Done First</option>
+          </select>
 
           {(pendingCount > 0 || failedCount > 0) && (
             <button
