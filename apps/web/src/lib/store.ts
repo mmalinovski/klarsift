@@ -44,6 +44,25 @@ export function markScanInFlight(
   error?: string
 ): void {
   inFlightScans.set(slugKey(owner, repo), { status, error, updatedAt: Date.now() });
+
+  // Also persist running/failed status into Supabase vexline_scans so all tabs & instances see it live
+  const supa = getSupabaseConfig();
+  if (supa) {
+    void fetch(`${supa.url}/rest/v1/${TABLE_SCANS}`, {
+      method: "POST",
+      headers: supabaseHeaders(supa.key, { Prefer: "return=minimal" }),
+      body: JSON.stringify({
+        owner: owner.toLowerCase(),
+        repo: repo.toLowerCase(),
+        commit_sha: status,
+        status,
+        report_json: error ? { error } : {},
+      }),
+      signal: AbortSignal.timeout(5_000),
+    }).catch(() => {
+      // Best-effort status sync
+    });
+  }
 }
 
 export function clearScanInFlight(owner: string, repo: string): void {
@@ -243,6 +262,7 @@ export async function getCachedReport(
         select: "report_json,created_at",
         owner: `eq.${owner.toLowerCase()}`,
         repo: `eq.${repo.toLowerCase()}`,
+        status: "eq.done",
         order: "created_at.desc",
         limit: "1",
       });
@@ -292,6 +312,7 @@ export async function getCachedArtifact(
         select: col,
         owner: `eq.${owner.toLowerCase()}`,
         repo: `eq.${repo.toLowerCase()}`,
+        status: "eq.done",
         order: "created_at.desc",
         limit: "1",
       });
@@ -348,6 +369,7 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
     try {
       const params = new URLSearchParams({
         select: "owner,repo,report_json,created_at",
+        status: "eq.done",
         order: "created_at.desc",
         limit: "200",
       });
@@ -359,7 +381,7 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
       if (res.ok) {
         const rows = (await res.json()) as Array<{ report_json: ScanReport }>;
         for (const row of rows) {
-          if (!row.report_json) continue;
+          if (!row.report_json?.metrics) continue;
           const k = slugKey(row.report_json.owner, row.report_json.repo);
           const existing = byRepo.get(k);
           if (
@@ -380,16 +402,74 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
   );
 }
 
+async function fetchRecentDbStatuses(): Promise<
+  Map<string, { status: LiveScanStatus; error?: string; createdAt: number }>
+> {
+  const map = new Map<string, { status: LiveScanStatus; error?: string; createdAt: number }>();
+  const supa = getSupabaseConfig();
+  if (!supa) return map;
+
+  try {
+    const params = new URLSearchParams({
+      select: "owner,repo,status,report_json,created_at",
+      order: "created_at.desc",
+      limit: "200",
+    });
+    const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
+      headers: supabaseHeaders(supa.key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!res.ok) return map;
+
+    const rows = (await res.json()) as Array<{
+      owner: string;
+      repo: string;
+      status: LiveScanStatus;
+      report_json?: { error?: string };
+      created_at: string;
+    }>;
+
+    for (const row of rows) {
+      const k = slugKey(row.owner, row.repo);
+      if (map.has(k)) continue; // keep latest row only
+      const ts = new Date(row.created_at).getTime();
+      // Auto-expire stuck running rows older than 8 minutes
+      if (row.status === "running" && Date.now() - ts > 8 * 60 * 1000) continue;
+      map.set(k, { status: row.status, error: row.report_json?.error, createdAt: ts });
+    }
+  } catch {
+    // ignore
+  }
+  return map;
+}
+
 export async function getLiveBenchmarkRows(): Promise<LiveBenchmarkRow[]> {
-  const allCached = await listAllCachedReports();
+  const [allCached, dbStatuses] = await Promise.all([
+    listAllCachedReports(),
+    fetchRecentDbStatuses(),
+  ]);
   const reportMap = new Map(allCached.map((r) => [slugKey(r.owner, r.repo), r]));
   const seedKeys = new Set(BENCHMARK_REPOS.map((b) => slugKey(b.owner, b.repo)));
 
   const buildRow = (seed: BenchmarkSeed): LiveBenchmarkRow => {
-    const report = reportMap.get(slugKey(seed.owner, seed.repo)) || null;
-    const live = getScanInFlight(seed.owner, seed.repo);
-    const status: LiveScanStatus = live ? live.status : report ? "done" : "pending";
-    return { ...seed, status, error: live?.error, report };
+    const k = slugKey(seed.owner, seed.repo);
+    const report = reportMap.get(k) || null;
+    const localLive = getScanInFlight(seed.owner, seed.repo);
+    const dbLive = dbStatuses.get(k);
+
+    let status: LiveScanStatus = report ? "done" : "pending";
+    let error: string | undefined;
+
+    if (localLive) {
+      status = localLive.status;
+      error = localLive.error;
+    } else if (dbLive && (dbLive.status === "running" || (dbLive.status === "failed" && !report))) {
+      status = dbLive.status;
+      error = dbLive.error;
+    }
+
+    return { ...seed, status, error, report };
   };
 
   const rows: LiveBenchmarkRow[] = BENCHMARK_REPOS.map(buildRow);

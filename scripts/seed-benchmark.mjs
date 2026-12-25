@@ -66,10 +66,35 @@ for (const [owner, repo] of [["twentyhq", "twenty"], ["n8n-io", "n8n"]]) {
   }
 }
 
+async function markStatus(owner, repo, status, error) {
+  try {
+    await fetch(`${SUPA_URL}/rest/v1/vexline_scans`, {
+      method: "POST",
+      headers: {
+        apikey: SUPA_KEY,
+        Authorization: `Bearer ${SUPA_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        owner: owner.toLowerCase(),
+        repo: repo.toLowerCase(),
+        commit_sha: status,
+        status,
+        report_json: error ? { error } : {},
+      }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    // best-effort status marker
+  }
+}
+
 async function scanAndPersist(slug) {
   const [owner, repo] = slug.split("/");
   const t0 = performance.now();
   process.stdout.write(`Scanning ${slug}... `);
+  await markStatus(owner, repo, "running");
 
   try {
     const res = await fetch(`${WORKER_URL}/scan`, {
@@ -84,6 +109,7 @@ async function scanAndPersist(slug) {
 
     const data = await res.json();
     if (!res.ok) {
+      await markStatus(owner, repo, "failed", data.error);
       console.log(`FAILED (${res.status}): ${data.error}`);
       return { slug, ok: false };
     }
