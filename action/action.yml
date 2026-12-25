@@ -1,0 +1,55 @@
+name: "Vexline EU CRA Readiness & OpenVEX Gate"
+description: "Generate BSI TR-03183-2 CycloneDX 1.7 SBOM, run zero-install JS/TS reachability, export OpenVEX v0.2.0 + Annex VII draft, and gate on 24h ENISA KEV triggers."
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  directory:
+    description: "Target repository directory to scan"
+    required: false
+    default: "."
+  output-dir:
+    description: "Directory where sbom.cdx.json, vex.openvex.json, and annex-vii-draft.md are written"
+    required: false
+    default: "vexline-out"
+  fail-on-kev:
+    description: "Fail the workflow if a reachable CISA KEV (24h ENISA trigger) is detected"
+    required: false
+    default: "true"
+  fail-on-reachable:
+    description: "Fail the workflow if any reachable vulnerability is detected"
+    required: false
+    default: "false"
+  upload-artifacts:
+    description: "Upload generated SBOM, OpenVEX, and Annex VII draft as workflow artifacts"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Run Vexline CRA Scan
+      shell: bash
+      run: |
+        FLAGS="--out ${{ inputs.output-dir }} --github-summary"
+        if [ "${{ inputs.fail-on-kev }}" = "true" ]; then
+          FLAGS="$FLAGS --fail-on-kev"
+        fi
+        if [ "${{ inputs.fail-on-reachable }}" = "true" ]; then
+          FLAGS="$FLAGS --fail-on-reachable"
+        fi
+        npx --yes @vexline/cli scan "${{ inputs.directory }}" $FLAGS
+
+    - name: Upload CRA Compliance Artifacts
+      if: always() && inputs.upload-artifacts == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: vexline-cra-bundle
+        path: ${{ inputs.output-dir }}
+        retention-days: 90

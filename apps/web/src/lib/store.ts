@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import type { OpenVexDocument, ScanPayload, ScanReport } from "@vexline/shared";
 
 const DATA_ROOT = path.resolve(process.cwd(), "../../.vexline-data");
@@ -9,6 +10,7 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const TABLE_SCANS = "vexline_scans";
 const TABLE_WAITLIST = "vexline_waitlist_leads";
+const STORAGE_BUCKET = "vexline-artifacts";
 
 export type LiveScanStatus = "done" | "running" | "pending" | "failed";
 
@@ -18,7 +20,6 @@ interface InFlightEntry {
   updatedAt: number;
 }
 
-// Persist across Next.js route module reloads in the same Node process
 const globalStore = globalThis as unknown as {
   __vexlineInFlight?: Map<string, InFlightEntry>;
 };
@@ -36,7 +37,12 @@ function slugKey(owner: string, repo: string): string {
   return `${owner.toLowerCase()}__${repo.toLowerCase()}`;
 }
 
-export function markScanInFlight(owner: string, repo: string, status: "running" | "failed", error?: string): void {
+export function markScanInFlight(
+  owner: string,
+  repo: string,
+  status: "running" | "failed",
+  error?: string
+): void {
   inFlightScans.set(slugKey(owner, repo), { status, error, updatedAt: Date.now() });
 }
 
@@ -47,7 +53,6 @@ export function clearScanInFlight(owner: string, repo: string): void {
 export function getScanInFlight(owner: string, repo: string): InFlightEntry | null {
   const entry = inFlightScans.get(slugKey(owner, repo));
   if (!entry) return null;
-  // Expire stale running/failed badges after 5 minutes
   if (Date.now() - entry.updatedAt > 5 * 60 * 1000) {
     inFlightScans.delete(slugKey(owner, repo));
     return null;
@@ -86,17 +91,87 @@ export interface LiveBenchmarkRow extends BenchmarkSeed {
 }
 
 export const BENCHMARK_REPOS: BenchmarkSeed[] = [
-  { owner: "umami-software", repo: "umami", category: "Self-Hosted Analytics", hq: "US / Global", stack: "Next.js / TypeScript" },
-  { owner: "directus", repo: "directus", category: "Headless CMS & Data", hq: "US / EU Enterprise", stack: "Node.js / TypeScript" },
-  { owner: "langfuse", repo: "langfuse", category: "LLM Observability", hq: "Germany (EU)", stack: "Next.js / TypeScript" },
-  { owner: "calcom", repo: "cal.com", category: "Scheduling Infrastructure", hq: "Global", stack: "Next.js / TypeScript" },
-  { owner: "n8n-io", repo: "n8n", category: "Workflow Automation", hq: "Germany (EU)", stack: "Node.js / TypeScript" },
-  { owner: "nocodb", repo: "nocodb", category: "No-Code Database", hq: "Global", stack: "Node.js / TypeScript" },
-  { owner: "louislam", repo: "uptime-kuma", category: "Uptime Monitoring", hq: "Global", stack: "Node.js / Vue" },
-  { owner: "formbricks", repo: "formbricks", category: "Experience Management", hq: "Germany (EU)", stack: "Next.js / TypeScript" },
-  { owner: "twentyhq", repo: "twenty", category: "Open-Source CRM", hq: "France (EU)", stack: "NestJS / TypeScript" },
-  { owner: "documenso", repo: "documenso", category: "Document Signing", hq: "Global", stack: "Next.js / TypeScript" },
+  { owner: "umami-software", repo: "umami", category: "Analytics", hq: "US / Global", stack: "Next.js / TS" },
+  { owner: "directus", repo: "directus", category: "Headless CMS", hq: "US / EU", stack: "Node.js / TS" },
+  { owner: "langfuse", repo: "langfuse", category: "LLM Observability", hq: "Germany (EU)", stack: "Next.js / TS" },
+  { owner: "calcom", repo: "cal.com", category: "Scheduling", hq: "Global", stack: "Next.js / TS" },
+  { owner: "n8n-io", repo: "n8n", category: "Workflow Automation", hq: "Germany (EU)", stack: "Node.js / TS" },
+  { owner: "nocodb", repo: "nocodb", category: "No-Code Database", hq: "Global", stack: "Node.js / TS" },
+  { owner: "louislam", repo: "uptime-kuma", category: "Monitoring", hq: "Global", stack: "Node.js / Vue" },
+  { owner: "formbricks", repo: "formbricks", category: "Surveys & Forms", hq: "Germany (EU)", stack: "Next.js / TS" },
+  { owner: "twentyhq", repo: "twenty", category: "Open-Source CRM", hq: "France (EU)", stack: "NestJS / TS" },
+  { owner: "documenso", repo: "documenso", category: "Document Signing", hq: "Global", stack: "Next.js / TS" },
+  { owner: "strapi", repo: "strapi", category: "Headless CMS", hq: "France (EU)", stack: "Node.js / TS" },
+  { owner: "TryGhost", repo: "Ghost", category: "Publishing", hq: "Singapore / EU", stack: "Node.js / JS" },
+  { owner: "medusajs", repo: "medusa", category: "Commerce Engine", hq: "Denmark (EU)", stack: "Node.js / TS" },
+  { owner: "payloadcms", repo: "payload", category: "Headless CMS", hq: "US / Global", stack: "Next.js / TS" },
+  { owner: "activepieces", repo: "activepieces", category: "Workflow Automation", hq: "Global", stack: "Node.js / TS" },
+  { owner: "Infisical", repo: "infisical", category: "Secrets Management", hq: "US / Global", stack: "Node.js / TS" },
+  { owner: "hoppscotch", repo: "hoppscotch", category: "API Platform", hq: "Global", stack: "NestJS / Vue" },
+  { owner: "logto-io", repo: "logto", category: "Auth & IAM", hq: "Global", stack: "Node.js / TS" },
+  { owner: "excalidraw", repo: "excalidraw", category: "Whiteboard App", hq: "Global", stack: "React / TS" },
+  { owner: "triggerdotdev", repo: "trigger.dev", category: "Background Jobs", hq: "UK / Europe", stack: "Remix / TS" },
+  { owner: "dubinc", repo: "dub", category: "Link Attribution", hq: "US / Global", stack: "Next.js / TS" },
+  { owner: "openstatusHQ", repo: "openstatus", category: "Monitoring", hq: "Europe", stack: "Next.js / TS" },
+  { owner: "outline", repo: "outline", category: "Knowledge Base", hq: "Global", stack: "Node.js / TS" },
+  { owner: "novuhq", repo: "novu", category: "Notifications", hq: "Global", stack: "NestJS / TS" },
+  { owner: "unkeyed", repo: "unkey", category: "API Auth", hq: "Global", stack: "Next.js / TS" },
+  { owner: "actualbudget", repo: "actual", category: "Local-First Finance", hq: "Global", stack: "Node / Electron" },
+  { owner: "baptisteArno", repo: "typebot.io", category: "Chatbot Builder", hq: "France (EU)", stack: "Next.js / TS" },
+  { owner: "immich-app", repo: "immich", category: "Self-Hosted Media", hq: "Global", stack: "NestJS / Svelte" },
+  { owner: "hey-api", repo: "openapi-ts", category: "API Tooling", hq: "Europe", stack: "TypeScript" },
+  { owner: "apitable", repo: "apitable", category: "Spreadsheet DB", hq: "Global", stack: "Node.js / TS" },
 ];
+
+async function uploadGzippedSbomToStorage(
+  supa: { url: string; key: string },
+  owner: string,
+  repo: string,
+  sbomJson: string
+): Promise<boolean> {
+  try {
+    const gz = zlib.gzipSync(Buffer.from(sbomJson, "utf8"));
+    const objectPath = `${slugKey(owner, repo)}/sbom.cdx.json.gz`;
+    const res = await fetch(`${supa.url}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`, {
+      method: "POST",
+      headers: {
+        apikey: supa.key,
+        Authorization: `Bearer ${supa.key}`,
+        "Content-Type": "application/gzip",
+        "x-upsert": "true",
+      },
+      body: gz,
+      signal: AbortSignal.timeout(25_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function downloadGzippedSbomFromStorage(
+  supa: { url: string; key: string },
+  owner: string,
+  repo: string
+): Promise<Record<string, unknown> | null> {
+  try {
+    const objectPath = `${slugKey(owner, repo)}/sbom.cdx.json.gz`;
+    const res = await fetch(`${supa.url}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`, {
+      headers: {
+        apikey: supa.key,
+        Authorization: `Bearer ${supa.key}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    const inflated = zlib.gunzipSync(buf).toString("utf8");
+    return JSON.parse(inflated) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 export async function saveScanPayload(payload: ScanPayload): Promise<void> {
   clearScanInFlight(payload.report.owner, payload.report.repo);
@@ -114,9 +189,16 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
     // Ignore on read-only serverless filesystems
   }
 
-  // 2. Persist to Supabase (prefixed vexline_scans table)
+  // 2. Persist to Supabase (prefixed vexline_scans table + Storage bucket for large SBOMs)
   const supa = getSupabaseConfig();
   if (supa) {
+    const sbomSerialized = JSON.stringify(payload.sbom);
+    const storeInlineInDb = sbomSerialized.length <= 4 * 1024 * 1024;
+
+    if (!storeInlineInDb) {
+      await uploadGzippedSbomToStorage(supa, payload.report.owner, payload.report.repo, sbomSerialized);
+    }
+
     const baseRow = {
       id: payload.report.id,
       owner: payload.report.owner.toLowerCase(),
@@ -129,20 +211,15 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
       kev_count: payload.report.metrics.kevCount,
       bsi_score: payload.report.bsiCheck.score,
       report_json: payload.report,
+      sbom_json: storeInlineInDb ? payload.sbom : null,
       vex_json: payload.vex,
     };
-
-    const sbomSerialized = JSON.stringify(payload.sbom);
-    const includeFullSbom = sbomSerialized.length <= 5 * 1024 * 1024;
 
     try {
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}`, {
         method: "POST",
         headers: supabaseHeaders(supa.key, { Prefer: "return=minimal" }),
-        body: JSON.stringify({
-          ...baseRow,
-          sbom_json: includeFullSbom ? payload.sbom : null,
-        }),
+        body: JSON.stringify(baseRow),
         signal: AbortSignal.timeout(25_000),
       });
       if (!res.ok) {
@@ -159,7 +236,6 @@ export async function getCachedReport(
   repo: string,
   ignoreTtl = false
 ): Promise<ScanReport | null> {
-  // 1. Try Supabase first
   const supa = getSupabaseConfig();
   if (supa) {
     try {
@@ -189,7 +265,6 @@ export async function getCachedReport(
     }
   }
 
-  // 2. Fallback to local disk cache
   const reportPath = path.join(SCANS_DIR, slugKey(owner, repo), "report.json");
   if (!fs.existsSync(reportPath)) return null;
   try {
@@ -232,7 +307,13 @@ export async function getCachedArtifact(
         }
       }
     } catch {
-      // Fall through to local disk cache
+      // Fall through to storage / local cache
+    }
+
+    // Large SBOM fallback: check gzipped Supabase Storage object
+    if (kind === "sbom") {
+      const fromStorage = await downloadGzippedSbomFromStorage(supa, owner, repo);
+      if (fromStorage) return fromStorage;
     }
   }
 
@@ -268,12 +349,12 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
       const params = new URLSearchParams({
         select: "owner,repo,report_json,created_at",
         order: "created_at.desc",
-        limit: "100",
+        limit: "200",
       });
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
         headers: supabaseHeaders(supa.key),
         cache: "no-store",
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(8_000),
       });
       if (res.ok) {
         const rows = (await res.json()) as Array<{ report_json: ScanReport }>;
@@ -301,34 +382,23 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
 
 export async function getLiveBenchmarkRows(): Promise<LiveBenchmarkRow[]> {
   const allCached = await listAllCachedReports();
-  const reportMap = new Map(
-    allCached.map((r) => [slugKey(r.owner, r.repo), r])
-  );
-
+  const reportMap = new Map(allCached.map((r) => [slugKey(r.owner, r.repo), r]));
   const seedKeys = new Set(BENCHMARK_REPOS.map((b) => slugKey(b.owner, b.repo)));
 
   const buildRow = (seed: BenchmarkSeed): LiveBenchmarkRow => {
     const report = reportMap.get(slugKey(seed.owner, seed.repo)) || null;
     const live = getScanInFlight(seed.owner, seed.repo);
-    const status: LiveScanStatus = live
-      ? live.status
-      : report
-        ? "done"
-        : "pending";
-    return {
-      ...seed,
-      status,
-      error: live?.error,
-      report,
-    };
+    const status: LiveScanStatus = live ? live.status : report ? "done" : "pending";
+    return { ...seed, status, error: live?.error, report };
   };
 
   const rows: LiveBenchmarkRow[] = BENCHMARK_REPOS.map(buildRow);
 
-  // Include any extra community-scanned repos (completed or currently running!)
+  // Include meaningful community-scanned JS/TS repos (hide 0-dep empty test repos from leaderboard)
   for (const rep of allCached) {
     const k = slugKey(rep.owner, rep.repo);
     if (seedKeys.has(k)) continue;
+    if (rep.metrics.totalComponents === 0) continue;
     seedKeys.add(k);
     rows.push(
       buildRow({

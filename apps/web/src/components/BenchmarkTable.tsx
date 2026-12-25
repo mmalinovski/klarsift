@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Play, Radio, RefreshCw, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Play, Radio, RefreshCw, Search, XCircle } from "lucide-react";
 import type { ScanReport } from "@vexline/shared";
 
 export type RowStatus = "done" | "running" | "pending" | "failed";
@@ -49,12 +49,50 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
   const [rows, setRows] = useState<BenchmarkRowItem[]>(initialRows);
   const [batchRunning, setBatchRunning] = useState(false);
   const [changedKeys, setChangedKeys] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | RowStatus>("all");
   const localRunningRef = useRef<Set<string>>(new Set());
 
   const doneCount = rows.filter((r) => r.status === "done").length;
   const runningCount = rows.filter((r) => r.status === "running").length;
   const pendingCount = rows.filter((r) => r.status === "pending").length;
   const failedCount = rows.filter((r) => r.status === "failed").length;
+
+  const aggregates = useMemo(() => {
+    const doneRows = rows.filter((r) => r.report);
+    let totalDeps = 0;
+    let totalRaw = 0;
+    let totalReach = 0;
+    let secTxtCount = 0;
+    for (const r of doneRows) {
+      totalDeps += r.report!.metrics.totalComponents;
+      totalRaw += r.report!.metrics.rawVulnCount;
+      totalReach += r.report!.metrics.reachableVulnCount;
+      if (r.report!.hygiene.hasSecurityTxt) secTxtCount++;
+    }
+    const overallCut = totalRaw > 0 ? Math.round(((totalRaw - totalReach) / totalRaw) * 100) : 0;
+    return {
+      scannedCount: doneRows.length,
+      totalDeps,
+      totalRaw,
+      totalReach,
+      overallCut,
+      secTxtCount,
+    };
+  }, [rows]);
+
+  const visibleRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        `${r.owner}/${r.repo}`.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q) ||
+        r.stack.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, searchQuery, statusFilter]);
 
   const flashChanged = useCallback((keys: string[]) => {
     if (keys.length === 0) return;
@@ -81,7 +119,6 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         return data.rows!.map((serverRow) => {
           const k = rowKey(serverRow.owner, serverRow.repo);
           const previous = prevMap.get(k);
-          // Preserve immediate local optimistic "running" until this tab's request finishes
           const effectiveStatus: RowStatus =
             localRunningRef.current.has(k) && serverRow.status !== "done"
               ? "running"
@@ -95,10 +132,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
             freshlyChanged.push(k);
           }
 
-          return {
-            ...serverRow,
-            status: effectiveStatus,
-          };
+          return { ...serverRow, status: effectiveStatus };
         });
       });
 
@@ -106,23 +140,18 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         flashChanged(freshlyChanged);
       }
     } catch {
-      // Silent retry on next poll interval
+      // Silent retry on next poll
     }
   }, [flashChanged]);
 
-  // Live auto-refresh: 3s while anything is running, 10s idle, plus instant sync on tab focus
   useEffect(() => {
     const intervalMs = runningCount > 0 || batchRunning ? 3000 : 10000;
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void syncFromServer();
-      }
+      if (document.visibilityState === "visible") void syncFromServer();
     }, intervalMs);
 
     const onFocusOrVisible = () => {
-      if (document.visibilityState === "visible") {
-        void syncFromServer();
-      }
+      if (document.visibilityState === "visible") void syncFromServer();
     };
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
@@ -202,14 +231,73 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
   }
 
   return (
-    <div className="space-y-4">
-      {/* Live Status Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5">
+      {/* Aggregate Industry Stats Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
+          <div className="text-xs text-slate-400">Repos Benchmarked</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-100">
+            {aggregates.scannedCount} / {rows.length}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {aggregates.totalDeps.toLocaleString("en-US")} total SBOM components
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
+          <div className="text-xs text-slate-400">Total Raw → Reachable CVEs</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-sky-400">
+            {aggregates.totalRaw.toLocaleString("en-US")} →{" "}
+            {aggregates.totalReach.toLocaleString("en-US")}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {(aggregates.totalRaw - aggregates.totalReach).toLocaleString("en-US")} unreachable CVEs pruned
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
+          <div className="text-xs text-slate-400">Aggregate Noise Cut</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-400">
+            {aggregates.overallCut}%
+          </div>
+          <div className="mt-1 text-xs text-slate-500">Zero-install TS AST + graph pruning</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
+          <div className="text-xs text-slate-400">RFC 9116 security.txt</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-amber-400">
+            {aggregates.secTxtCount} / {aggregates.scannedCount || 1}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">Most self-hosted apps miss security.txt</div>
+        </div>
+      </div>
+
+      {/* Controls: Status Chips + Search + Queue Button */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-emerald-300">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`rounded-full border px-2.5 py-1 font-mono transition ${
+              statusFilter === "all"
+                ? "border-slate-500 bg-slate-800 text-slate-100"
+                : "border-slate-800 bg-[#10131b] text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            All: {rows.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "done" ? "all" : "done")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono transition ${
+              statusFilter === "done"
+                ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+            }`}
+          >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
             Done: {doneCount}
-          </span>
+          </button>
           {runningCount > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 font-mono text-sky-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" aria-hidden="true" />
@@ -217,10 +305,18 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
             </span>
           )}
           {pendingCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-amber-300">
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono transition ${
+                statusFilter === "pending"
+                  ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+              }`}
+            >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400/80" aria-hidden="true" />
               Pending: {pendingCount}
-            </span>
+            </button>
           )}
           {failedCount > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-mono text-rose-300">
@@ -234,17 +330,37 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
           </span>
         </div>
 
-        {(pendingCount > 0 || failedCount > 0) && (
-          <button
-            type="button"
-            disabled={batchRunning}
-            onClick={() => void scanAllPending()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
-          >
-            <Play className="h-3 w-3" aria-hidden="true" />
-            <span>{batchRunning ? "Scanning queue..." : "Scan Pending Repos"}</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56 sm:flex-none">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
+            <label htmlFor="benchmark-search" className="sr-only">
+              Filter benchmark repositories
+            </label>
+            <input
+              id="benchmark-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter repo or category..."
+              className="w-full rounded-lg border border-slate-800 bg-[#10131b] py-1.5 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+            />
+          </div>
+
+          {(pendingCount > 0 || failedCount > 0) && (
+            <button
+              type="button"
+              disabled={batchRunning}
+              onClick={() => void scanAllPending()}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
+            >
+              <Play className="h-3 w-3" aria-hidden="true" />
+              <span>{batchRunning ? "Scanning queue..." : "Scan Pending"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div
@@ -270,7 +386,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {visibleRows.map((row) => {
               const k = rowKey(row.owner, row.repo);
               const rep = row.report;
               const chip = STATUS_CHIP[row.status];

@@ -13,8 +13,8 @@ interface WaitlistBarProps {
 export function WaitlistBar({
   repoUrl,
   source,
-  headline = "Automate this on every GitHub Release + 24h ENISA KEV alerts",
-  subtext = "Get the 5-line Vexline GitHub Action, 10-year Annex VII release vault, and continuous monitoring for shipped versions.",
+  headline = "Need a 10-year Annex VII Release Vault & 24h ENISA KEV Watch?",
+  subtext = "Our CLI and GitHub Action are free. Join the Cloud Beta for immutable 10-year release archiving, automated multi-version KEV alerts, and copy-ready ENISA SRP filing packs.",
 }: WaitlistBarProps) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");

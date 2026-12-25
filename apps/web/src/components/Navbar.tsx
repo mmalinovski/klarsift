@@ -6,8 +6,9 @@ import { ShieldCheck } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Repo Scanner" },
-  { href: "/scope", label: "CRA Scope Checker" },
-  { href: "/benchmark", label: "Self-Hosted Benchmark" },
+  { href: "/benchmark", label: "Benchmark" },
+  { href: "/scope", label: "Scope Checker" },
+  { href: "/cli", label: "CLI & Action" },
 ];
 
 export function Navbar() {

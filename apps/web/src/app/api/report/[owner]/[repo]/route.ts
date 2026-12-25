@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateSecurityMd, generateSecurityTxt } from "@vexline/shared";
+import { generateAnnexViiDraft, generateSecurityMd, generateSecurityTxt } from "@vexline/shared";
 import { getCachedArtifact, getCachedReport } from "@/lib/store";
 
 export async function GET(
@@ -24,6 +24,19 @@ export async function GET(
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Content-Disposition": `attachment; filename="security.txt"`,
+      },
+    });
+  }
+
+  if (format === "annex-vii") {
+    const report = await getCachedReport(owner, repo, true);
+    if (!report) {
+      return NextResponse.json({ error: "Report not found. Run a scan first." }, { status: 404 });
+    }
+    return new NextResponse(generateAnnexViiDraft(report), {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${owner}-${repo}-annex-vii-draft.md"`,
       },
     });
   }

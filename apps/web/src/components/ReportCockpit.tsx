@@ -206,6 +206,13 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>vex.openvex.json</span>
           </a>
+          <a
+            href={`${apiBase}?format=annex-vii`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>annex-vii-draft.md</span>
+          </a>
           <button
             type="button"
             disabled={rescanning}

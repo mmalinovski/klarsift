@@ -1,0 +1,573 @@
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import ts from "typescript";
+import {
+  generateAnnexViiDraft,
+  type BsiSbomCheck,
+  type CraHygiene,
+  type OpenVexDocument,
+  type PackageFinding,
+  type ReachabilityTier,
+  type SbomComponentSummary,
+  type ScanReport,
+  type VexJustification,
+  type VulnerabilityEntry,
+} from "@vexline/shared";
+
+const execFileAsync = promisify(execFile);
+
+interface RawCdxComponent {
+  name: string;
+  group?: string;
+  version?: string;
+  purl?: string;
+  "bom-ref"?: string;
+  hashes?: Array<{ alg: string; content: string }>;
+  licenses?: Array<{ license?: { id?: string; name?: string }; expression?: string }>;
+  authors?: Array<{ name?: string }>;
+  supplier?: { name?: string };
+  publisher?: string;
+  properties?: Array<{ name: string; value: string }>;
+}
+
+interface RawCdxBom {
+  specVersion?: string;
+  metadata?: { timestamp?: string; authors?: unknown[]; tools?: unknown; supplier?: unknown };
+  components?: RawCdxComponent[];
+  dependencies?: Array<{ ref: string; dependsOn?: string[] }>;
+  [key: string]: unknown;
+}
+
+const SKIP_DIRS = new Set([
+  "node_modules", ".git", ".next", ".nuxt", "dist", "build", "out", "coverage",
+  "__tests__", "test", "tests", "e2e", "cypress", "playwright", ".github", "vexline-out",
+]);
+
+const RUNTIME_FRAMEWORKS = new Set([
+  "next", "nuxt", "react", "react-dom", "vue", "svelte", "express", "fastify",
+  "@prisma/client", "prisma", "electron",
+]);
+
+function resolveCdxgenBin(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 8; i++) {
+    const candidate = path.join(dir, "node_modules", "@cyclonedx", "cdxgen", "bin", "cdxgen.js");
+    if (fs.existsSync(candidate)) return candidate;
+    const binCandidate = path.join(dir, "node_modules", ".bin", "cdxgen");
+    if (fs.existsSync(binCandidate)) return binCandidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error("Could not locate @cyclonedx/cdxgen binary.");
+}
+
+function walkFiles(dir: string, predicate: (name: string) => boolean, out: string[] = [], max = 6000): string[] {
+  if (out.length >= max) return out;
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    if (out.length >= max) break;
+    if (e.isDirectory()) {
+      if (SKIP_DIRS.has(e.name)) continue;
+      walkFiles(path.join(dir, e.name), predicate, out, max);
+    } else if (predicate(e.name)) {
+      out.push(path.join(dir, e.name));
+    }
+  }
+  return out;
+}
+
+function toPackageName(spec: string): string | null {
+  if (!spec || spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("node:") || spec.startsWith("@/") || spec.startsWith("~/") || spec.startsWith("#")) {
+    return null;
+  }
+  return spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+}
+
+function fullName(c: RawCdxComponent): string {
+  return c.group ? `${c.group}/${c.name}` : c.name;
+}
+
+async function detectGitMeta(repoDir: string): Promise<{ owner: string; repo: string; commitSha: string }> {
+  const folder = path.basename(path.resolve(repoDir));
+  let owner = "local";
+  let repo = folder;
+  let commitSha = "working-tree";
+
+  try {
+    const { stdout: sha } = await execFileAsync("git", ["-C", repoDir, "rev-parse", "HEAD"], { timeout: 3000 });
+    commitSha = sha.trim();
+  } catch {
+    // not a git repo
+  }
+
+  try {
+    const { stdout: remote } = await execFileAsync("git", ["-C", repoDir, "config", "--get", "remote.origin.url"], { timeout: 3000 });
+    const m = remote.trim().match(/github\.com[:/]([^/]+)\/([^/.]+)(?:\.git)?$/);
+    if (m) {
+      owner = m[1];
+      repo = m[2];
+    }
+  } catch {
+    // ignore
+  }
+
+  return { owner, repo, commitSha };
+}
+
+function inspectHygiene(repoDir: string): CraHygiene {
+  const existsAny = (rel: string[]) => rel.some((p) => fs.existsSync(path.join(repoDir, p)));
+  const hasSecurityMd = existsAny(["SECURITY.md", "security.md", ".github/SECURITY.md", "docs/SECURITY.md"]);
+  const hasSecurityTxt = existsAny([".well-known/security.txt", "public/.well-known/security.txt", "static/.well-known/security.txt"]);
+  const hasLicense = existsAny(["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"]);
+  const hasDependabotOrRenovate = existsAny([".github/dependabot.yml", ".github/dependabot.yaml", "renovate.json", ".renovaterc.json"]);
+  const hasDockerfile = existsAny(["Dockerfile", "dockerfile", "docker/Dockerfile", "docker-compose.yml", "compose.yaml"]);
+  let lockfileType: string | null = null;
+  if (fs.existsSync(path.join(repoDir, "pnpm-lock.yaml"))) lockfileType = "pnpm-lock.yaml";
+  else if (fs.existsSync(path.join(repoDir, "package-lock.json"))) lockfileType = "package-lock.json";
+  else if (fs.existsSync(path.join(repoDir, "yarn.lock"))) lockfileType = "yarn.lock";
+  else if (fs.existsSync(path.join(repoDir, "bun.lock"))) lockfileType = "bun.lock";
+
+  const hasLockfile = Boolean(lockfileType);
+  const score = (hasSecurityMd ? 30 : 0) + (hasSecurityTxt ? 20 : 0) + (hasDependabotOrRenovate ? 20 : 0) + (hasLicense ? 15 : 0) + (hasLockfile ? 15 : 0);
+  return { score, hasSecurityMd, hasSecurityTxt, hasLicense, hasDependabotOrRenovate, hasDockerfile, hasLockfile, lockfileType };
+}
+
+export interface LocalScanOutput {
+  report: ScanReport;
+  sbom: RawCdxBom;
+  vex: OpenVexDocument;
+  annexViiMarkdown: string;
+}
+
+export async function scanLocalDirectory(targetDir: string): Promise<LocalScanOutput> {
+  const repoDir = path.resolve(targetDir);
+  if (!fs.existsSync(repoDir)) {
+    throw new Error(`Directory not found: ${repoDir}`);
+  }
+
+  const tTotal0 = performance.now();
+  const gitMeta = await detectGitMeta(repoDir);
+  const hygiene = inspectHygiene(repoDir);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-cli-"));
+  const sbomPath = path.join(tmpDir, "sbom.cdx.json");
+
+  let bom: RawCdxBom;
+  let sbomMs = 0;
+
+  try {
+    const tSbom0 = performance.now();
+    await execFileAsync(process.execPath, [resolveCdxgenBin(), "-t", "javascript", "-o", sbomPath, repoDir], {
+      timeout: 180_000,
+      maxBuffer: 50 * 1024 * 1024,
+      env: { PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin", HOME: tmpDir, NODE_ENV: "production", CDXGEN_NO_BANNER: "true" },
+    });
+    sbomMs = Math.round(performance.now() - tSbom0);
+    bom = JSON.parse(fs.readFileSync(sbomPath, "utf8")) as RawCdxBom;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const components = bom.components || [];
+  const total = components.length;
+  const specVersion = String(bom.specVersion || "0.0");
+  const cyclonedx16Plus = parseFloat(specVersion) >= 1.6;
+  const hasTimestamp = Boolean(bom.metadata?.timestamp);
+  const hasCreator = Boolean((Array.isArray(bom.metadata?.authors) && bom.metadata.authors.length > 0) || bom.metadata?.tools || bom.metadata?.supplier);
+  const withPurl = components.filter((c) => Boolean(c.purl)).length;
+  const withHashes = components.filter((c) => Array.isArray(c.hashes) && c.hashes.some((h) => h.alg === "SHA-512" || h.alg === "SHA-256")).length;
+  const withLicenses = components.filter((c) => Array.isArray(c.licenses) && c.licenses.length > 0).length;
+  const withSupplierOrAuthor = components.filter((c) => Boolean(c.supplier?.name || c.publisher || (Array.isArray(c.authors) && c.authors.length > 0))).length;
+  const ratio = (n: number) => (total === 0 ? 1 : n / total);
+  const bsiCheck: BsiSbomCheck = {
+    score: Math.round((cyclonedx16Plus ? 20 : 0) + (hasTimestamp ? 10 : 0) + (hasCreator ? 10 : 0) + ratio(withPurl) * 20 + ratio(withHashes) * 20 + ratio(withLicenses) * 10 + ratio(withSupplierOrAuthor) * 10),
+    specVersion,
+    cyclonedx16Plus,
+    hasTimestamp,
+    hasCreator,
+    totalComponents: total,
+    withPurl,
+    withHashes,
+    withLicenses,
+    withSupplierOrAuthor,
+  };
+
+  // TypeScript AST reachability
+  const tAst0 = performance.now();
+  const prodDeps = new Set<string>();
+  const devDeps = new Set<string>();
+  for (const p of walkFiles(repoDir, (n) => n === "package.json", [], 400)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(p, "utf8")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+      Object.keys(pkg.dependencies || {}).forEach((d) => prodDeps.add(d));
+      Object.keys(pkg.devDependencies || {}).forEach((d) => devDeps.add(d));
+    } catch {
+      // ignore
+    }
+  }
+
+  const sourceFiles = walkFiles(repoDir, (n) => /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(n) && !/\.d\.ts$/.test(n) && !/\.(test|spec|stories)\.[jt]sx?$/.test(n));
+  const runtimeImports = new Map<string, string[]>();
+  const typeOnlyImports = new Map<string, string[]>();
+  const symbolCalls = new Map<string, string[]>();
+  let dynamicImportExpressions = 0;
+
+  const pushUnique = (map: Map<string, string[]>, key: string, val: string) => {
+    const arr = map.get(key) || [];
+    if (arr.length < 8 && !arr.includes(val)) {
+      arr.push(val);
+      map.set(key, arr);
+    }
+  };
+
+  for (const fp of sourceFiles) {
+    let code: string;
+    try {
+      code = fs.readFileSync(fp, "utf8");
+    } catch {
+      continue;
+    }
+    const rel = path.relative(repoDir, fp);
+    const kind = fp.endsWith(".tsx") ? ts.ScriptKind.TSX : fp.endsWith(".jsx") ? ts.ScriptKind.JSX : fp.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+    const sf = ts.createSourceFile(fp, code, ts.ScriptTarget.Latest, false, kind);
+    const localMap = new Map<string, string>();
+
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        const pkg = toPackageName(node.moduleSpecifier.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          const loc = `${rel}:${line + 1}`;
+          const clause = node.importClause;
+          if (!clause) pushUnique(runtimeImports, pkg, loc);
+          else if (clause.isTypeOnly) pushUnique(typeOnlyImports, pkg, loc);
+          else {
+            let hasRt = Boolean(clause.name);
+            if (clause.name) localMap.set(clause.name.text, pkg);
+            if (clause.namedBindings) {
+              if (ts.isNamespaceImport(clause.namedBindings)) {
+                hasRt = true;
+                localMap.set(clause.namedBindings.name.text, pkg);
+              } else if (ts.isNamedImports(clause.namedBindings)) {
+                for (const el of clause.namedBindings.elements) {
+                  if (!el.isTypeOnly) {
+                    hasRt = true;
+                    localMap.set(el.name.text, pkg);
+                  }
+                }
+              }
+            }
+            pushUnique(hasRt ? runtimeImports : typeOnlyImports, pkg, loc);
+          }
+        }
+      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) && !node.isTypeOnly) {
+        const pkg = toPackageName(node.moduleSpecifier.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          pushUnique(runtimeImports, pkg, `${rel}:${line + 1}`);
+        }
+      } else if (ts.isCallExpression(node)) {
+        if ((ts.isIdentifier(node.expression) && node.expression.text === "require") || node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+          const arg = node.arguments[0];
+          if (arg && ts.isStringLiteral(arg)) {
+            const pkg = toPackageName(arg.text);
+            if (pkg) {
+              const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+              pushUnique(runtimeImports, pkg, `${rel}:${line + 1}`);
+            }
+          } else {
+            dynamicImportExpressions++;
+          }
+        } else if (ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression)) {
+          const pkg = localMap.get(node.expression.expression.text);
+          if (pkg) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            pushUnique(symbolCalls, pkg, `${pkg}.${node.expression.name.text}() @ ${rel}:${line + 1}`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+
+  const nameToRefs = new Map<string, string[]>();
+  for (const c of components) {
+    const ref = c["bom-ref"] || c.purl;
+    if (!ref) continue;
+    const n = fullName(c);
+    const list = nameToRefs.get(n) || [];
+    list.push(ref);
+    nameToRefs.set(n, list);
+  }
+
+  const depGraph = new Map<string, string[]>();
+  for (const d of bom.dependencies || []) depGraph.set(d.ref, d.dependsOn || []);
+
+  const reachableRefs = new Set<string>();
+  const reachableReason = new Map<string, string>();
+  const queue: Array<{ ref: string; root: string }> = [];
+
+  for (const [pkg, locs] of runtimeImports.entries()) {
+    for (const ref of nameToRefs.get(pkg) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct runtime import at ${locs[0]}`);
+        queue.push({ ref, root: pkg });
+      }
+    }
+  }
+  for (const fw of RUNTIME_FRAMEWORKS) {
+    if (!prodDeps.has(fw)) continue;
+    for (const ref of nameToRefs.get(fw) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production framework runtime (${fw})`);
+        queue.push({ ref, root: fw });
+      }
+    }
+  }
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const child of depGraph.get(cur.ref) || []) {
+      if (!reachableRefs.has(child)) {
+        reachableRefs.add(child);
+        reachableReason.set(child, `Transitive dependency of runtime-imported '${cur.root}'`);
+        queue.push({ ref: child, root: cur.root });
+      }
+    }
+  }
+  const astMs = Math.round(performance.now() - tAst0);
+
+  // OSV.dev + CISA KEV
+  const tOsv0 = performance.now();
+  const purlComps = components.filter((c): c is RawCdxComponent & { purl: string } => Boolean(c.purl));
+  const rawMatches = new Map<string, string[]>();
+  const uniqueIds = new Set<string>();
+
+  const kevSetPromise = fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { signal: AbortSignal.timeout(10_000) })
+    .then((r) => (r.ok ? r.json() : { vulnerabilities: [] }))
+    .then((d: unknown) => new Set(((d as { vulnerabilities?: Array<{ cveID?: string }> }).vulnerabilities || []).map((v) => v.cveID).filter((x): x is string => Boolean(x))))
+    .catch(() => new Set<string>());
+
+  for (let i = 0; i < purlComps.length; i += 500) {
+    const chunk = purlComps.slice(i, i + 500);
+    const res = await fetch("https://api.osv.dev/v1/querybatch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: chunk.map((c) => ({ package: { purl: c.purl } })) }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`OSV.dev querybatch HTTP ${res.status}`);
+    const data = (await res.json()) as { results?: Array<{ vulns?: Array<{ id: string }> }> };
+    chunk.forEach((comp, idx) => {
+      const ids = (data.results?.[idx]?.vulns || []).map((v) => v.id);
+      if (ids.length > 0) {
+        rawMatches.set(comp.purl, ids);
+        ids.forEach((id) => uniqueIds.add(id));
+      }
+    });
+  }
+
+  const kevSet = await kevSetPromise;
+  const detailMap = new Map<string, { aliases?: string[]; summary?: string; severity?: string; fixedVersion?: string | null }>();
+  const idsList = [...uniqueIds].slice(0, 80);
+  for (let i = 0; i < idsList.length; i += 12) {
+    const batch = idsList.slice(i, i + 12);
+    await Promise.all(
+      batch.map(async (id) => {
+        try {
+          const r = await fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(8_000) });
+          if (!r.ok) return;
+          const d = (await r.json()) as {
+            aliases?: string[];
+            summary?: string;
+            database_specific?: { severity?: string };
+            affected?: Array<{ ranges?: Array<{ events?: Array<{ fixed?: string }> }> }>;
+          };
+          let fixedVersion: string | null = null;
+          for (const a of d.affected || []) {
+            for (const rng of a.ranges || []) {
+              for (const ev of rng.events || []) {
+                if (ev.fixed) {
+                  fixedVersion = ev.fixed;
+                  break;
+                }
+              }
+              if (fixedVersion) break;
+            }
+            if (fixedVersion) break;
+          }
+          detailMap.set(id, { aliases: d.aliases, summary: d.summary, severity: d.database_specific?.severity, fixedVersion });
+        } catch {
+          // ignore
+        }
+      })
+    );
+  }
+  const osvMs = Math.round(performance.now() - tOsv0);
+
+  const findings: PackageFinding[] = [];
+  const componentSummaries: SbomComponentSummary[] = [];
+  let rawVulnCount = 0;
+  let reachableVulnCount = 0;
+  let prunedVulnCount = 0;
+  let kevCount = 0;
+  let reachableKevCount = 0;
+  let reachableComponents = 0;
+
+  for (const comp of components) {
+    const ref = comp["bom-ref"] || comp.purl || `${comp.name}@${comp.version || "0.0.0"}`;
+    const name = fullName(comp);
+    const version = comp.version || "unknown";
+    const purl = comp.purl || `pkg:npm/${name}@${version}`;
+    const props = comp.properties || [];
+    const isDev = props.some((p) => p.name === "cdx:npm:package:development" && p.value === "true") || (devDeps.has(name) && !prodDeps.has(name));
+    const isTypeOnly = props.some((p) => p.name === "cdx:npm:package:type-only" && p.value === "true") || (typeOnlyImports.has(name) && !runtimeImports.has(name));
+    const isReach = reachableRefs.has(ref) && !isDev && !isTypeOnly;
+    if (isReach) reachableComponents++;
+
+    const rawIds = rawMatches.get(purl) || [];
+    const vulns: VulnerabilityEntry[] = rawIds.map((id) => {
+      const det = detailMap.get(id);
+      const aliases = det?.aliases || [];
+      const cveId = id.startsWith("CVE-") ? id : aliases.find((a) => a.startsWith("CVE-")) || null;
+      const sevRaw = (det?.severity || "").toUpperCase();
+      const severity: VulnerabilityEntry["severity"] =
+        sevRaw === "CRITICAL" ? "CRITICAL" : sevRaw === "HIGH" ? "HIGH" : sevRaw === "MODERATE" || sevRaw === "MEDIUM" ? "MODERATE" : sevRaw === "LOW" ? "LOW" : "UNKNOWN";
+      return {
+        id,
+        aliases,
+        cveId,
+        summary: det?.summary || null,
+        severity,
+        isKev: Boolean((cveId && kevSet.has(cveId)) || kevSet.has(id)),
+        fixedVersion: det?.fixedVersion || null,
+      };
+    });
+
+    componentSummaries.push({
+      name,
+      version,
+      purl,
+      license: comp.licenses?.[0]?.license?.id || comp.licenses?.[0]?.license?.name || comp.licenses?.[0]?.expression || null,
+      hasSha512: Boolean(comp.hashes?.some((h) => h.alg === "SHA-512" || h.alg === "SHA-256")),
+      scope: isReach ? "reachable" : isDev ? "dev_only" : isTypeOnly ? "type_only" : "unreachable",
+      vulnCount: vulns.length,
+    });
+
+    if (vulns.length === 0) continue;
+    rawVulnCount += vulns.length;
+    const pkgKev = vulns.filter((v) => v.isKev).length;
+    kevCount += pkgKev;
+
+    let tier: ReachabilityTier;
+    let vexStatus: "affected" | "not_affected";
+    let vexJustification: VexJustification | null;
+    let reason: string;
+
+    if (isReach) {
+      tier = "reachable";
+      vexStatus = "affected";
+      vexJustification = null;
+      reason = reachableReason.get(ref) || "Imported in runtime code path";
+      reachableVulnCount += vulns.length;
+      reachableKevCount += pkgKev;
+    } else if (isDev) {
+      tier = "proven_absent_dev";
+      vexStatus = "not_affected";
+      vexJustification = "component_not_present";
+      reason = "devDependency / build-only tool (excluded from production runtime)";
+      prunedVulnCount += vulns.length;
+    } else if (isTypeOnly) {
+      tier = "proven_absent_type_only";
+      vexStatus = "not_affected";
+      vexJustification = "vulnerable_code_not_present";
+      reason = `TypeScript type-only import (${(typeOnlyImports.get(name) || []).join(", ")}) — erased at compile time`;
+      prunedVulnCount += vulns.length;
+    } else {
+      tier = "statically_unreachable";
+      vexStatus = "not_affected";
+      vexJustification = "vulnerable_code_not_in_execute_path";
+      reason = "Unreachable from any runtime entrypoint in the TypeScript/JavaScript dependency graph";
+      prunedVulnCount += vulns.length;
+    }
+
+    findings.push({
+      packageName: name,
+      version,
+      purl,
+      tier,
+      vexStatus,
+      vexJustification,
+      reason,
+      evidenceLocations: runtimeImports.get(name) || typeOnlyImports.get(name) || [],
+      sampleCalls: symbolCalls.get(name) || [],
+      vulnerabilities: vulns,
+    });
+  }
+
+  const noiseReductionPct = rawVulnCount > 0 ? Math.round((prunedVulnCount / rawVulnCount) * 100) : 0;
+
+  const report: ScanReport = {
+    id: crypto.randomUUID(),
+    owner: gitMeta.owner,
+    repo: gitMeta.repo,
+    repoUrl: gitMeta.owner === "local" ? repoDir : `https://github.com/${gitMeta.owner}/${gitMeta.repo}`,
+    commitSha: gitMeta.commitSha,
+    scannedAt: new Date().toISOString(),
+    durationMs: { clone: 0, sbom: sbomMs, ast: astMs, osv: osvMs, total: Math.round(performance.now() - tTotal0) },
+    metrics: {
+      sourceFilesParsed: sourceFiles.length,
+      totalComponents: components.length,
+      reachableComponents,
+      prunedComponents: Math.max(0, components.length - reachableComponents),
+      rawVulnCount,
+      reachableVulnCount,
+      prunedVulnCount,
+      noiseReductionPct,
+      kevCount,
+      reachableKevCount,
+      dynamicImportExpressions,
+    },
+    bsiCheck,
+    hygiene,
+    findings,
+    components: componentSummaries,
+  };
+
+  const vex: OpenVexDocument = {
+    "@context": "https://openvex.dev/ns/v0.2.0",
+    "@id": `https://vexline.dev/vex/${gitMeta.owner}/${gitMeta.repo}/${gitMeta.commitSha.slice(0, 12)}`,
+    author: "Vexline CLI (draft — human sign-off recommended)",
+    timestamp: new Date().toISOString(),
+    version: 1,
+    statements: findings.flatMap((f) =>
+      f.vulnerabilities.map((v) => ({
+        vulnerability: { name: v.cveId || v.id, ...(v.aliases.length > 0 ? { aliases: v.aliases } : {}) },
+        products: [{ "@id": f.purl }],
+        status: f.vexStatus,
+        ...(f.vexJustification ? { justification: f.vexJustification } : {}),
+        impact_statement: f.reason,
+      }))
+    ),
+  };
+
+  return {
+    report,
+    sbom: bom,
+    vex,
+    annexViiMarkdown: generateAnnexViiDraft(report),
+  };
+}

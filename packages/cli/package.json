@@ -1,0 +1,24 @@
+{
+  "name": "@vexline/cli",
+  "version": "0.1.0",
+  "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS repositories",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "vexline": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cyclonedx/cdxgen": "^12.9.0",
+    "@vexline/shared": "*",
+    "typescript": "^5.7.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5"
+  }
+}
