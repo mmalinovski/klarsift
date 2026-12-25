@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_ITEMS = [
   { href: "/", label: "Repo Scanner" },
@@ -48,9 +49,12 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300 md:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-          <span>EU CRA Full Deadline: Dec 11, 2027</span>
+        <div className="flex items-center gap-2.5">
+          <div className="hidden items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300 md:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+            <span>EU CRA Full Deadline: Dec 11, 2027</span>
+          </div>
+          <ThemeToggle />
         </div>
       </div>
     </header>
