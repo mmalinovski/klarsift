@@ -14,6 +14,7 @@ create table if not exists public.vexline_scans (
   kev_count integer not null default 0,
   bsi_score integer not null default 0,
   report_json jsonb not null,
+  summary_json jsonb,
   sbom_json jsonb,
   vex_json jsonb,
   created_at timestamptz not null default now()

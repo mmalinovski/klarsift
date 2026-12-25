@@ -329,10 +329,9 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
   const supa = getSupabaseConfig();
   if (supa) {
     try {
-      // Lightweight JSONB projection: skip heavy components[] and findings[] arrays for fast 100-repo table loads
+      // Query inline summary_json (~400 bytes/row, zero Postgres TOAST detoasting!)
       const params = new URLSearchParams({
-        select:
-          "id,owner,repo,commit_sha,status,created_at,metrics:report_json->metrics,hygiene:report_json->hygiene,bsiCheck:report_json->bsiCheck,durationMs:report_json->durationMs,scannedAt:report_json->>scannedAt,repoUrl:report_json->>repoUrl",
+        select: "id,owner,repo,commit_sha,status,created_at,summary_json",
         status: "eq.done",
         order: "created_at.desc",
         limit: "500",
@@ -340,7 +339,7 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
         headers: supabaseHeaders(supa.key),
         cache: "no-store",
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) {
         const rows = (await res.json()) as Array<{
@@ -349,30 +348,33 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
           repo: string;
           commit_sha: string;
           created_at: string;
-          metrics?: ScanReport["metrics"];
-          hygiene?: ScanReport["hygiene"];
-          bsiCheck?: ScanReport["bsiCheck"];
-          durationMs?: ScanReport["durationMs"];
-          scannedAt?: string;
-          repoUrl?: string;
+          summary_json?: {
+            metrics?: ScanReport["metrics"];
+            hygiene?: ScanReport["hygiene"];
+            bsiCheck?: ScanReport["bsiCheck"];
+            durationMs?: ScanReport["durationMs"];
+            scannedAt?: string;
+            repoUrl?: string;
+          } | null;
         }>;
         for (const row of rows) {
-          if (!row.metrics || !row.hygiene || !row.bsiCheck) continue;
+          const sum = row.summary_json;
+          if (!sum?.metrics || !sum?.hygiene || !sum?.bsiCheck) continue;
           const k = slugKey(row.owner, row.repo);
-          const scannedAt = row.scannedAt || row.created_at;
+          const scannedAt = sum.scannedAt || row.created_at;
           const existing = byRepo.get(k);
           if (!existing || new Date(scannedAt).getTime() > new Date(existing.scannedAt).getTime()) {
             byRepo.set(k, {
               id: row.id,
               owner: row.owner,
               repo: row.repo,
-              repoUrl: row.repoUrl || `https://github.com/${row.owner}/${row.repo}`,
+              repoUrl: sum.repoUrl || `https://github.com/${row.owner}/${row.repo}`,
               commitSha: row.commit_sha,
               scannedAt,
-              durationMs: row.durationMs || { clone: 0, sbom: 0, ast: 0, osv: 0, total: 0 },
-              metrics: row.metrics,
-              bsiCheck: row.bsiCheck,
-              hygiene: row.hygiene,
+              durationMs: sum.durationMs || { clone: 0, sbom: 0, ast: 0, osv: 0, total: 0 },
+              metrics: sum.metrics,
+              bsiCheck: sum.bsiCheck,
+              hygiene: sum.hygiene,
               findings: [],
               components: [],
             });
@@ -398,7 +400,7 @@ async function fetchRecentDbStatuses(): Promise<
 
   try {
     const params = new URLSearchParams({
-      select: "owner,repo,status,errorText:report_json->>error,created_at",
+      select: "owner,repo,status,summary_json,created_at",
       order: "created_at.desc",
       limit: "500",
     });
@@ -413,7 +415,7 @@ async function fetchRecentDbStatuses(): Promise<
       owner: string;
       repo: string;
       status: LiveScanStatus;
-      errorText?: string | null;
+      summary_json?: { error?: string } | null;
       created_at: string;
     }>;
 
@@ -422,7 +424,7 @@ async function fetchRecentDbStatuses(): Promise<
       if (map.has(k)) continue;
       const ts = new Date(row.created_at).getTime();
       if (row.status === "running" && Date.now() - ts > 8 * 60 * 1000) continue;
-      map.set(k, { status: row.status, error: row.errorText || undefined, createdAt: ts });
+      map.set(k, { status: row.status, error: row.summary_json?.error || undefined, createdAt: ts });
     }
   } catch {
     // ignore
@@ -431,11 +433,101 @@ async function fetchRecentDbStatuses(): Promise<
 }
 
 export async function getLiveBenchmarkRows(): Promise<LiveBenchmarkRow[]> {
-  const [allCached, dbStatuses] = await Promise.all([
-    listAllCachedReports(),
-    fetchRecentDbStatuses(),
-  ]);
-  const reportMap = new Map(allCached.map((r) => [slugKey(r.owner, r.repo), r]));
+  const reportMap = new Map<string, ScanReport>();
+  const dbStatuses = new Map<string, { status: LiveScanStatus; error?: string; createdAt: number }>();
+
+  // Local fallback reports
+  if (fs.existsSync(SCANS_DIR)) {
+    for (const dir of fs.readdirSync(SCANS_DIR)) {
+      const p = path.join(SCANS_DIR, dir, "report.json");
+      if (!fs.existsSync(p)) continue;
+      try {
+        const rep = JSON.parse(fs.readFileSync(p, "utf8")) as ScanReport;
+        reportMap.set(slugKey(rep.owner, rep.repo), rep);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  // Single lightweight Supabase query reading only inline summary_json (no TOASTed report_json/sbom_json!)
+  const supa = getSupabaseConfig();
+  if (supa) {
+    try {
+      const params = new URLSearchParams({
+        select: "id,owner,repo,commit_sha,status,created_at,summary_json",
+        order: "created_at.desc",
+        limit: "500",
+      });
+      const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
+        headers: supabaseHeaders(supa.key),
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const rows = (await res.json()) as Array<{
+          id: string;
+          owner: string;
+          repo: string;
+          commit_sha: string;
+          status: LiveScanStatus;
+          created_at: string;
+          summary_json?: {
+            metrics?: ScanReport["metrics"];
+            hygiene?: ScanReport["hygiene"];
+            bsiCheck?: ScanReport["bsiCheck"];
+            durationMs?: ScanReport["durationMs"];
+            scannedAt?: string;
+            repoUrl?: string;
+            error?: string;
+          } | null;
+        }>;
+
+        for (const row of rows) {
+          const k = slugKey(row.owner, row.repo);
+          const ts = new Date(row.created_at).getTime();
+
+          // Latest status per repo
+          if (!dbStatuses.has(k)) {
+            if (!(row.status === "running" && Date.now() - ts > 8 * 60 * 1000)) {
+              dbStatuses.set(k, {
+                status: row.status,
+                error: row.summary_json?.error || undefined,
+                createdAt: ts,
+              });
+            }
+          }
+
+          // Latest completed report summary per repo
+          const sum = row.summary_json;
+          if (row.status === "done" && sum?.metrics && sum?.hygiene && sum?.bsiCheck) {
+            const scannedAt = sum.scannedAt || row.created_at;
+            const existing = reportMap.get(k);
+            if (!existing || new Date(scannedAt).getTime() > new Date(existing.scannedAt).getTime()) {
+              reportMap.set(k, {
+                id: row.id,
+                owner: row.owner,
+                repo: row.repo,
+                repoUrl: sum.repoUrl || `https://github.com/${row.owner}/${row.repo}`,
+                commitSha: row.commit_sha,
+                scannedAt,
+                durationMs: sum.durationMs || { clone: 0, sbom: 0, ast: 0, osv: 0, total: 0 },
+                metrics: sum.metrics,
+                bsiCheck: sum.bsiCheck,
+                hygiene: sum.hygiene,
+                findings: [],
+                components: [],
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Keep local fallback
+    }
+  }
+
+  const allCached = [...reportMap.values()];
   const seedKeys = new Set(BENCHMARK_REPOS.map((b) => slugKey(b.owner, b.repo)));
 
   const buildRow = (seed: BenchmarkSeed): LiveBenchmarkRow => {
