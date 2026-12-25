@@ -329,8 +329,10 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
   const supa = getSupabaseConfig();
   if (supa) {
     try {
+      // Lightweight JSONB projection: skip heavy components[] and findings[] arrays for fast 100-repo table loads
       const params = new URLSearchParams({
-        select: "owner,repo,report_json,created_at",
+        select:
+          "id,owner,repo,commit_sha,status,created_at,metrics:report_json->metrics,hygiene:report_json->hygiene,bsiCheck:report_json->bsiCheck,durationMs:report_json->durationMs,scannedAt:report_json->>scannedAt,repoUrl:report_json->>repoUrl",
         status: "eq.done",
         order: "created_at.desc",
         limit: "500",
@@ -338,19 +340,42 @@ export async function listAllCachedReports(): Promise<ScanReport[]> {
       const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
         headers: supabaseHeaders(supa.key),
         cache: "no-store",
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(12_000),
       });
       if (res.ok) {
-        const rows = (await res.json()) as Array<{ report_json: ScanReport }>;
+        const rows = (await res.json()) as Array<{
+          id: string;
+          owner: string;
+          repo: string;
+          commit_sha: string;
+          created_at: string;
+          metrics?: ScanReport["metrics"];
+          hygiene?: ScanReport["hygiene"];
+          bsiCheck?: ScanReport["bsiCheck"];
+          durationMs?: ScanReport["durationMs"];
+          scannedAt?: string;
+          repoUrl?: string;
+        }>;
         for (const row of rows) {
-          if (!row.report_json?.metrics) continue;
-          const k = slugKey(row.report_json.owner, row.report_json.repo);
+          if (!row.metrics || !row.hygiene || !row.bsiCheck) continue;
+          const k = slugKey(row.owner, row.repo);
+          const scannedAt = row.scannedAt || row.created_at;
           const existing = byRepo.get(k);
-          if (
-            !existing ||
-            new Date(row.report_json.scannedAt).getTime() > new Date(existing.scannedAt).getTime()
-          ) {
-            byRepo.set(k, row.report_json);
+          if (!existing || new Date(scannedAt).getTime() > new Date(existing.scannedAt).getTime()) {
+            byRepo.set(k, {
+              id: row.id,
+              owner: row.owner,
+              repo: row.repo,
+              repoUrl: row.repoUrl || `https://github.com/${row.owner}/${row.repo}`,
+              commitSha: row.commit_sha,
+              scannedAt,
+              durationMs: row.durationMs || { clone: 0, sbom: 0, ast: 0, osv: 0, total: 0 },
+              metrics: row.metrics,
+              bsiCheck: row.bsiCheck,
+              hygiene: row.hygiene,
+              findings: [],
+              components: [],
+            });
           }
         }
       }
@@ -373,14 +398,14 @@ async function fetchRecentDbStatuses(): Promise<
 
   try {
     const params = new URLSearchParams({
-      select: "owner,repo,status,report_json,created_at",
+      select: "owner,repo,status,errorText:report_json->>error,created_at",
       order: "created_at.desc",
-      limit: "200",
+      limit: "500",
     });
     const res = await fetch(`${supa.url}/rest/v1/${TABLE_SCANS}?${params.toString()}`, {
       headers: supabaseHeaders(supa.key),
       cache: "no-store",
-      signal: AbortSignal.timeout(6_000),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return map;
 
@@ -388,17 +413,16 @@ async function fetchRecentDbStatuses(): Promise<
       owner: string;
       repo: string;
       status: LiveScanStatus;
-      report_json?: { error?: string };
+      errorText?: string | null;
       created_at: string;
     }>;
 
     for (const row of rows) {
       const k = slugKey(row.owner, row.repo);
-      if (map.has(k)) continue; // keep latest row only
+      if (map.has(k)) continue;
       const ts = new Date(row.created_at).getTime();
-      // Auto-expire stuck running rows older than 8 minutes
       if (row.status === "running" && Date.now() - ts > 8 * 60 * 1000) continue;
-      map.set(k, { status: row.status, error: row.report_json?.error, createdAt: ts });
+      map.set(k, { status: row.status, error: row.errorText || undefined, createdAt: ts });
     }
   } catch {
     // ignore
