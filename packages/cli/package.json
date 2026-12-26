@@ -1,13 +1,13 @@
 {
   "name": "vexline",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 CycloneDX 1.7 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS repositories",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://vexline-production.up.railway.app",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mmalinovski/vexline.git",
+    "url": "git+https://github.com/mmalinovski/vexline.git",
     "directory": "packages/cli"
   },
   "bugs": {
@@ -34,7 +34,7 @@
     "README.md"
   ],
   "bin": {
-    "vexline": "./dist/cli.js"
+    "vexline": "dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
