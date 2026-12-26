@@ -18,13 +18,15 @@ export default function HomePage() {
         </h1>
 
         <p className="mt-4 max-w-2xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
-          Paste any public JS or TS GitHub repo. In ~15 seconds, Vexline checks your real source
-          code to filter out ~85% of false-alarm{" "}
-          <code className="font-mono text-slate-200">npm</code> alerts, builds your EU-ready
+          Paste any public <strong className="text-slate-200">JS, TS, or Python</strong> GitHub
+          repo. In ~15 seconds, Vexline checks your real source code to filter out ~85% of
+          false-alarm <code className="font-mono text-slate-200">npm</code> &amp;{" "}
+          <code className="font-mono text-slate-200">PyPI</code> alerts, builds your EU-ready
           software inventory (<strong className="text-slate-200">BSI SBOM</strong> +{" "}
           <strong className="text-slate-200">OpenVEX</strong>), and catches{" "}
           <strong className="text-slate-200">24-hour ENISA</strong> exploit triggers — with no
-          login and no <code className="font-mono text-slate-200">npm install</code>.
+          login, no <code className="font-mono text-slate-200">npm install</code>, and no{" "}
+          <code className="font-mono text-slate-200">pip install</code>.
         </p>
 
         <div className="mt-8 flex w-full justify-center">
@@ -67,8 +69,9 @@ export default function HomePage() {
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
               Normal scanners shout about every vulnerable package sitting in your lockfile. Vexline
-              reads your TypeScript/JavaScript imports directly (without running{" "}
-              <code className="font-mono text-xs text-slate-300">npm install</code>) and drops
+              reads your TypeScript, JavaScript, and Python imports directly (without running{" "}
+              <code className="font-mono text-xs text-slate-300">npm install</code> or{" "}
+              <code className="font-mono text-xs text-slate-300">pip install</code>) and drops
               dev-only, type-only, and unused packages automatically.
             </p>
           </div>
@@ -137,7 +140,7 @@ export default function HomePage() {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            Supports npm, pnpm, and Yarn monorepos
+            Supports npm, pnpm, Yarn, pip, Poetry &amp; uv (including hybrid repos)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />

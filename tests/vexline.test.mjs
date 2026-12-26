@@ -188,3 +188,51 @@ test("CLI binary supports --version, --help, and --offline local scan", async ()
   assert.equal(res.report.hygiene.hasSecurityMd, true);
   assert.equal(res.report.hygiene.hasSecurityTxt, true);
 });
+
+test("Python reachability handles PyPI aliases, TYPE_CHECKING, dev groups, dynamic imports, and docstrings", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-py-test-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "requirements.txt"),
+      "fastapi==0.115.0\nPyYAML==6.0.2\nPillow==11.0.0\nrequests==2.32.3\n"
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, "requirements-dev.txt"),
+      "pytest==8.3.3\nruff==0.7.0\n"
+    );
+    fs.mkdirSync(path.join(tmpDir, "app"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, "app", "main.py"),
+      [
+        `"""`,
+        `import requests`,
+        `Docstring fake import must be ignored`,
+        `"""`,
+        `from typing import TYPE_CHECKING`,
+        `import importlib`,
+        `import yaml`,
+        `from fastapi import FastAPI`,
+        `if TYPE_CHECKING:`,
+        `    from PIL import Image`,
+        ``,
+        `def load_plugin(name: str):`,
+        `    return importlib.import_module(name)`,
+      ].join("\n")
+    );
+
+    const res = await scanLocalDirectory(tmpDir, { offline: true });
+    assert.equal(res.report.metrics.sourceFilesParsed, 1);
+    assert.equal(res.report.metrics.dynamicImportExpressions, 1);
+    assert.equal(res.report.hygiene.hasLockfile, true);
+    assert.equal(res.report.hygiene.lockfileType, "requirements.txt");
+
+    const byName = new Map(res.report.components.map((c) => [c.name.toLowerCase(), c]));
+    assert.equal(byName.get("pyyaml")?.scope, "reachable", "PyYAML -> yaml import must be reachable");
+    assert.equal(byName.get("fastapi")?.scope, "reachable", "fastapi direct import must be reachable");
+    assert.equal(byName.get("pillow")?.scope, "type_only", "PIL under TYPE_CHECKING must be type_only");
+    assert.equal(byName.get("pytest")?.scope, "dev_only", "pytest from requirements-dev.txt must be dev_only");
+    assert.equal(byName.get("requests")?.scope, "unreachable", "docstring-only requests must stay unreachable");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

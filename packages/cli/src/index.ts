@@ -7,6 +7,12 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import ts from "typescript";
 import {
+  mapPyPiPackageToModules,
+  normalizePyPiName,
+  PYTHON_RUNTIME_FRAMEWORKS,
+  scanPythonCodebase,
+} from "./python-reachability.js";
+import {
   generateAnnexViiDraft,
   type BsiSbomCheck,
   type CraHygiene,
@@ -142,6 +148,10 @@ function inspectHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "package-lock.json"))) lockfileType = "package-lock.json";
   else if (fs.existsSync(path.join(repoDir, "yarn.lock"))) lockfileType = "yarn.lock";
   else if (fs.existsSync(path.join(repoDir, "bun.lock"))) lockfileType = "bun.lock";
+  else if (fs.existsSync(path.join(repoDir, "uv.lock"))) lockfileType = "uv.lock";
+  else if (fs.existsSync(path.join(repoDir, "poetry.lock"))) lockfileType = "poetry.lock";
+  else if (fs.existsSync(path.join(repoDir, "Pipfile.lock"))) lockfileType = "Pipfile.lock";
+  else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
 
   const hasLockfile = Boolean(lockfileType);
   const score = (hasSecurityMd ? 30 : 0) + (hasSecurityTxt ? 20 : 0) + (hasDependabotOrRenovate ? 20 : 0) + (hasLicense ? 15 : 0) + (hasLockfile ? 15 : 0);
@@ -173,20 +183,88 @@ export async function scanLocalDirectory(
   const hygiene = inspectHygiene(repoDir);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-cli-"));
-  const sbomPath = path.join(tmpDir, "sbom.cdx.json");
+
+  // Auto-detect JS/TS and/or Python ecosystems (supports hybrid repos in one pass)
+  let hasJs = false;
+  let hasPython = false;
+  const detectEco = (dir: string, depth: number) => {
+    if (depth > 2 || (hasJs && hasPython)) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name) && entry.name !== ".venv" && entry.name !== "venv" && entry.name !== "__pycache__") {
+          detectEco(path.join(dir, entry.name), depth + 1);
+        }
+      } else if (entry.isFile()) {
+        const n = entry.name.toLowerCase();
+        if (n === "package.json" || n === "pnpm-lock.yaml" || n === "package-lock.json" || n === "yarn.lock" || n === "bun.lock") hasJs = true;
+        if (n === "pyproject.toml" || n === "poetry.lock" || n === "uv.lock" || n === "pipfile.lock" || n === "setup.py" || /^requirements.*\.txt$/.test(n)) hasPython = true;
+      }
+    }
+  };
+  detectEco(repoDir, 0);
+  const ecosystems: Array<"javascript" | "python"> = [];
+  if (hasJs) ecosystems.push("javascript");
+  if (hasPython) ecosystems.push("python");
+  if (ecosystems.length === 0) ecosystems.push("javascript");
 
   let bom: RawCdxBom;
   let sbomMs = 0;
 
   try {
     const tSbom0 = performance.now();
-    await execFileAsync(process.execPath, [resolveCdxgenBin(), "-t", "javascript", "-o", sbomPath, repoDir], {
-      timeout: 180_000,
-      maxBuffer: 50 * 1024 * 1024,
-      env: { PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin", HOME: tmpDir, NODE_ENV: "production", CDXGEN_NO_BANNER: "true" },
-    });
+    const generated: RawCdxBom[] = [];
+    for (const eco of ecosystems) {
+      const sbomPath = path.join(tmpDir, `sbom-${eco}.cdx.json`);
+      try {
+        await execFileAsync(process.execPath, [resolveCdxgenBin(), "-t", eco, "-o", sbomPath, repoDir], {
+          timeout: 180_000,
+          maxBuffer: 50 * 1024 * 1024,
+          env: { PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin", HOME: tmpDir, NODE_ENV: "production", CDXGEN_NO_BANNER: "true" },
+        });
+        if (fs.existsSync(sbomPath)) {
+          generated.push(JSON.parse(fs.readFileSync(sbomPath, "utf8")) as RawCdxBom);
+        }
+      } catch {
+        // Continue to next ecosystem if present
+      }
+    }
     sbomMs = Math.round(performance.now() - tSbom0);
-    bom = JSON.parse(fs.readFileSync(sbomPath, "utf8")) as RawCdxBom;
+    if (generated.length === 0) {
+      throw new Error("Could not generate SBOM (expected JS/TS or Python dependency manifest).");
+    }
+    if (generated.length === 1) {
+      bom = generated[0];
+    } else {
+      const seen = new Set<string>();
+      const depMap = new Map<string, Set<string>>();
+      const mergedComps: RawCdxComponent[] = [];
+      for (const b of generated) {
+        for (const c of b.components || []) {
+          const k = c.purl || c["bom-ref"] || `${c.group || ""}/${c.name}@${c.version || ""}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          mergedComps.push(c);
+        }
+        for (const d of b.dependencies || []) {
+          if (!d.ref) continue;
+          const set = depMap.get(d.ref) || new Set<string>();
+          (d.dependsOn || []).forEach((t) => set.add(t));
+          depMap.set(d.ref, set);
+        }
+      }
+      bom = {
+        ...generated[0],
+        components: mergedComps,
+        dependencies: [...depMap.entries()].map(([ref, s]) => ({ ref, dependsOn: [...s] })),
+      };
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -314,7 +392,12 @@ export async function scanLocalDirectory(
     visit(sf);
   }
 
+  // Python zero-install reachability scan (Python & hybrid repos)
+  const pyScan = scanPythonCodebase(repoDir);
+  dynamicImportExpressions += pyScan.dynamicImportExpressions;
+
   const nameToRefs = new Map<string, string[]>();
+  const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
     if (!ref) continue;
@@ -322,6 +405,17 @@ export async function scanLocalDirectory(
     const list = nameToRefs.get(n) || [];
     list.push(ref);
     nameToRefs.set(n, list);
+
+    if (c.purl?.startsWith("pkg:pypi/")) {
+      const normPy = normalizePyPiName(n);
+      if (pyScan.prodDeps.has(normPy)) prodDeps.add(n);
+      if (pyScan.devDeps.has(normPy) && !pyScan.prodDeps.has(normPy)) devDeps.add(n);
+      for (const mod of mapPyPiPackageToModules(n)) {
+        const modList = pyModuleToRefs.get(mod) || [];
+        modList.push({ ref, compName: n });
+        pyModuleToRefs.set(mod, modList);
+      }
+    }
   }
 
   const depGraph = new Map<string, string[]>();
@@ -340,6 +434,21 @@ export async function scanLocalDirectory(
       }
     }
   }
+  for (const [modName, locs] of pyScan.runtimeModules.entries()) {
+    for (const { ref, compName } of pyModuleToRefs.get(modName) || []) {
+      pushUnique(runtimeImports, compName, locs[0]);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Python import ('${modName}') at ${locs[0]}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+  for (const [modName, locs] of pyScan.typeOnlyModules.entries()) {
+    for (const { compName } of pyModuleToRefs.get(modName) || []) {
+      if (!runtimeImports.has(compName)) pushUnique(typeOnlyImports, compName, locs[0]);
+    }
+  }
   for (const fw of RUNTIME_FRAMEWORKS) {
     if (!prodDeps.has(fw)) continue;
     for (const ref of nameToRefs.get(fw) || []) {
@@ -347,6 +456,16 @@ export async function scanLocalDirectory(
         reachableRefs.add(ref);
         reachableReason.set(ref, `Production framework runtime (${fw})`);
         queue.push({ ref, root: fw });
+      }
+    }
+  }
+  for (const pyFw of PYTHON_RUNTIME_FRAMEWORKS) {
+    if (!pyScan.prodDeps.has(pyFw)) continue;
+    for (const { ref, compName } of pyModuleToRefs.get(pyFw) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production Python runtime framework (${compName})`);
+        queue.push({ ref, root: compName });
       }
     }
   }
@@ -576,7 +695,7 @@ export async function scanLocalDirectory(
     scannedAt: new Date().toISOString(),
     durationMs: { clone: 0, sbom: sbomMs, ast: astMs, osv: osvMs, total: Math.round(performance.now() - tTotal0) },
     metrics: {
-      sourceFilesParsed: sourceFiles.length,
+      sourceFilesParsed: sourceFiles.length + pyScan.sourceFilesParsed,
       totalComponents: components.length,
       reachableComponents,
       prunedComponents: Math.max(0, components.length - reachableComponents),

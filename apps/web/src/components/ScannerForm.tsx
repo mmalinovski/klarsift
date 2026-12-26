@@ -8,23 +8,23 @@ import { Spinner } from "./Spinner";
 import { useToast } from "./ToastProvider";
 
 const DEMO_REPOS = [
-  { slug: "umami-software/umami", label: "umami-software/umami", note: "86% noise cut" },
-  { slug: "directus/directus", label: "directus/directus", note: "Monorepo" },
-  { slug: "calcom/cal.com", label: "calcom/cal.com", note: "Large Next.js app" },
+  { slug: "umami-software/umami", label: "umami-software/umami", note: "TS · 86% cut" },
+  { slug: "directus/directus", label: "directus/directus", note: "TS Monorepo" },
+  { slug: "fastapi/fastapi", label: "fastapi/fastapi", note: "Python" },
 ];
 
 const SCAN_STEPS = [
   {
     title: "Fetching a read-only snapshot from GitHub",
-    detail: "Shallow clone only — we never run npm install or execute your code",
+    detail: "Shallow clone only — we never run npm install, pip install, or execute your code",
   },
   {
     title: "Building your EU-ready software inventory (SBOM)",
-    detail: "Generating CycloneDX 1.7 with SHA-512 package hashes",
+    detail: "Generating CycloneDX 1.7 with SHA-512 package hashes (JS/TS & Python)",
   },
   {
     title: "Tracing what your code actually imports",
-    detail: "Dropping dev-only, TypeScript type-only, and unused packages",
+    detail: "Dropping dev-only, type-only, and unused packages automatically",
   },
   {
     title: "Checking live vulnerability & active-exploit databases",
@@ -216,7 +216,8 @@ export function ScannerForm({ initialRepo = "" }: { initialRepo?: string }) {
       </form>
 
       <p id={helpId} className="mt-2 text-xs text-slate-500">
-        Works on any public JavaScript or TypeScript repo (including monorepos). No sign-up needed.
+        Works on public JavaScript, TypeScript, Python, and hybrid repos (including monorepos). No
+        sign-up needed.
       </p>
 
       {error && (

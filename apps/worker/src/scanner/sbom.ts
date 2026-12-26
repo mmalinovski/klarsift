@@ -39,7 +39,72 @@ export interface RawCdxBom {
 export interface SbomGenerationResult {
   bom: RawCdxBom;
   bsiCheck: BsiSbomCheck;
+  ecosystems: Array<"javascript" | "python">;
   durationMs: number;
+}
+
+const DETECT_SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "dist",
+  "build",
+  ".next",
+]);
+
+export function detectRepoEcosystems(repoDir: string): Array<"javascript" | "python"> {
+  let hasJs = false;
+  let hasPython = false;
+
+  const scanDir = (dir: string, depth: number) => {
+    if (depth > 2 || (hasJs && hasPython)) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!DETECT_SKIP_DIRS.has(entry.name)) {
+          scanDir(path.join(dir, entry.name), depth + 1);
+        }
+      } else if (entry.isFile()) {
+        const n = entry.name.toLowerCase();
+        if (
+          n === "package.json" ||
+          n === "pnpm-lock.yaml" ||
+          n === "package-lock.json" ||
+          n === "yarn.lock" ||
+          n === "bun.lock"
+        ) {
+          hasJs = true;
+        }
+        if (
+          n === "pyproject.toml" ||
+          n === "poetry.lock" ||
+          n === "uv.lock" ||
+          n === "pipfile.lock" ||
+          n === "setup.py" ||
+          n === "setup.cfg" ||
+          /^requirements.*\.txt$/.test(n)
+        ) {
+          hasPython = true;
+        }
+      }
+    }
+  };
+
+  scanDir(repoDir, 0);
+
+  const ecosystems: Array<"javascript" | "python"> = [];
+  if (hasJs) ecosystems.push("javascript");
+  if (hasPython) ecosystems.push("python");
+  if (ecosystems.length === 0) ecosystems.push("javascript");
+  return ecosystems;
 }
 
 function resolveCdxgenBin(): string {
@@ -56,16 +121,16 @@ function resolveCdxgenBin(): string {
   throw new Error("Could not locate @cyclonedx/cdxgen binary in node_modules");
 }
 
-export async function generateBsiSbom(repoDir: string, workDir: string): Promise<SbomGenerationResult> {
-  const t0 = performance.now();
-  const outPath = path.join(workDir, "sbom.cdx.json");
-  const cdxgenBin = resolveCdxgenBin();
-
-  // Strip environment variables to avoid leaking worker secrets during SBOM scan
-  await execFileAsync(
-    process.execPath,
-    [cdxgenBin, "-t", "javascript", "-o", outPath, repoDir],
-    {
+async function runSingleCdxgen(
+  cdxgenBin: string,
+  ecosystem: "javascript" | "python",
+  repoDir: string,
+  workDir: string
+): Promise<RawCdxBom | null> {
+  const outPath = path.join(workDir, `sbom-${ecosystem}.cdx.json`);
+  try {
+    // Strip environment variables to avoid leaking worker secrets during SBOM scan
+    await execFileAsync(process.execPath, [cdxgenBin, "-t", ecosystem, "-o", outPath, repoDir], {
       timeout: 180_000,
       maxBuffer: 50 * 1024 * 1024,
       env: {
@@ -74,14 +139,71 @@ export async function generateBsiSbom(repoDir: string, workDir: string): Promise
         NODE_ENV: "production",
         CDXGEN_NO_BANNER: "true",
       },
-    }
-  );
+    });
+    if (!fs.existsSync(outPath)) return null;
+    return JSON.parse(fs.readFileSync(outPath, "utf8")) as RawCdxBom;
+  } catch {
+    return null;
+  }
+}
 
-  if (!fs.existsSync(outPath)) {
-    throw new Error("cdxgen did not produce an SBOM (is this a JS/TS repository with a package manifest?)");
+function mergeBoms(boms: RawCdxBom[]): RawCdxBom {
+  if (boms.length === 1) return boms[0];
+  const base: RawCdxBom = {
+    ...boms[0],
+    components: [],
+    dependencies: [],
+  };
+
+  const seenComp = new Set<string>();
+  const depMap = new Map<string, Set<string>>();
+
+  for (const bom of boms) {
+    for (const comp of bom.components || []) {
+      const key = comp.purl || comp["bom-ref"] || `${comp.group || ""}/${comp.name}@${comp.version || ""}`;
+      if (seenComp.has(key)) continue;
+      seenComp.add(key);
+      base.components!.push(comp);
+    }
+    for (const dep of bom.dependencies || []) {
+      if (!dep.ref) continue;
+      let set = depMap.get(dep.ref);
+      if (!set) {
+        set = new Set<string>();
+        depMap.set(dep.ref, set);
+      }
+      for (const target of dep.dependsOn || []) {
+        set.add(target);
+      }
+    }
   }
 
-  const bom = JSON.parse(fs.readFileSync(outPath, "utf8")) as RawCdxBom;
+  base.dependencies = [...depMap.entries()].map(([ref, targets]) => ({
+    ref,
+    dependsOn: [...targets],
+  }));
+
+  return base;
+}
+
+export async function generateBsiSbom(repoDir: string, workDir: string): Promise<SbomGenerationResult> {
+  const t0 = performance.now();
+  const cdxgenBin = resolveCdxgenBin();
+  const ecosystems = detectRepoEcosystems(repoDir);
+
+  const generated: RawCdxBom[] = [];
+  for (const eco of ecosystems) {
+    const bom = await runSingleCdxgen(cdxgenBin, eco, repoDir, workDir);
+    if (bom) generated.push(bom);
+  }
+
+  if (generated.length === 0) {
+    throw new Error(
+      "Could not generate an SBOM (is this a JS/TS or Python repository with a package.json, pyproject.toml, or requirements.txt?)"
+    );
+  }
+
+  const bom = mergeBoms(generated);
   const components = bom.components || [];
   const total = components.length;
 
@@ -131,6 +253,7 @@ export async function generateBsiSbom(repoDir: string, workDir: string): Promise
       withLicenses,
       withSupplierOrAuthor,
     },
+    ecosystems,
     durationMs: Math.round(performance.now() - t0),
   };
 }

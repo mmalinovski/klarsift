@@ -3,6 +3,12 @@ import path from "node:path";
 import ts from "typescript";
 import type { CraHygiene } from "@vexline/shared";
 import type { RawCdxBom, RawCdxComponent } from "./sbom.js";
+import {
+  mapPyPiPackageToModules,
+  normalizePyPiName,
+  PYTHON_RUNTIME_FRAMEWORKS,
+  scanPythonCodebase,
+} from "./python-reachability.js";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -109,7 +115,10 @@ export function inspectCraHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "yarn.lock"))) lockfileType = "yarn.lock";
   else if (fs.existsSync(path.join(repoDir, "bun.lock")) || fs.existsSync(path.join(repoDir, "bun.lockb"))) {
     lockfileType = "bun.lock";
-  }
+  } else if (fs.existsSync(path.join(repoDir, "uv.lock"))) lockfileType = "uv.lock";
+  else if (fs.existsSync(path.join(repoDir, "poetry.lock"))) lockfileType = "poetry.lock";
+  else if (fs.existsSync(path.join(repoDir, "Pipfile.lock"))) lockfileType = "Pipfile.lock";
+  else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
   const hasLockfile = Boolean(lockfileType);
 
   const score =
@@ -288,9 +297,15 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     visit(sf);
   }
 
+  // 2b. Zero-install Python source & manifest reachability (for Python & hybrid repos)
+  const pyScan = scanPythonCodebase(repoDir);
+  dynamicImportExpressions += pyScan.dynamicImportExpressions;
+
   // 3. Propagate reachability forward across CycloneDX dependency graph ONLY from runtime roots
   const components = bom.components || [];
   const nameToRefs = new Map<string, string[]>();
+  const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
+
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
     if (!ref) continue;
@@ -298,6 +313,18 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     const list = nameToRefs.get(name) || [];
     list.push(ref);
     nameToRefs.set(name, list);
+
+    if (c.purl?.startsWith("pkg:pypi/")) {
+      const normPy = normalizePyPiName(name);
+      if (pyScan.prodDeps.has(normPy)) prodDeps.add(name);
+      if (pyScan.devDeps.has(normPy) && !pyScan.prodDeps.has(normPy)) devDeps.add(name);
+
+      for (const mod of mapPyPiPackageToModules(name)) {
+        const modList = pyModuleToRefs.get(mod) || [];
+        modList.push({ ref, compName: name });
+        pyModuleToRefs.set(mod, modList);
+      }
+    }
   }
 
   const depGraph = new Map<string, string[]>();
@@ -319,6 +346,26 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     }
   }
 
+  // Seed reachable roots from Python runtime imports & TYPE_CHECKING blocks
+  for (const [modName, locs] of pyScan.runtimeModules.entries()) {
+    for (const { ref, compName } of pyModuleToRefs.get(modName) || []) {
+      pushUnique(runtimeImports, compName, locs[0]);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Python import ('${modName}') at ${locs[0]}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+
+  for (const [modName, locs] of pyScan.typeOnlyModules.entries()) {
+    for (const { compName } of pyModuleToRefs.get(modName) || []) {
+      if (!runtimeImports.has(compName)) {
+        pushUnique(typeOnlyImports, compName, locs[0]);
+      }
+    }
+  }
+
   for (const fwPkg of RUNTIME_FRAMEWORK_PACKAGES) {
     if (!prodDeps.has(fwPkg)) continue;
     for (const ref of nameToRefs.get(fwPkg) || []) {
@@ -326,6 +373,17 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
         reachableRefs.add(ref);
         reachableReason.set(ref, `Production framework runtime (${fwPkg})`);
         queue.push({ ref, root: fwPkg });
+      }
+    }
+  }
+
+  for (const pyFw of PYTHON_RUNTIME_FRAMEWORKS) {
+    if (!pyScan.prodDeps.has(pyFw)) continue;
+    for (const { ref, compName } of pyModuleToRefs.get(pyFw) || []) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production Python runtime framework (${compName})`);
+        queue.push({ ref, root: compName });
       }
     }
   }
@@ -342,7 +400,7 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
   }
 
   return {
-    sourceFilesParsed: sourceFiles.length,
+    sourceFilesParsed: sourceFiles.length + pyScan.sourceFilesParsed,
     dynamicImportExpressions,
     prodDeps,
     devDeps,

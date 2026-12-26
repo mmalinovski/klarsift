@@ -26,7 +26,7 @@ jobs:
           fail-on-kev: "true"
           upload-artifacts: "true"`;
 
-const CLI_USAGE = `# Scan any local JS/TS folder (no npm install needed)
+const CLI_USAGE = `# Scan any local JS/TS, Python, or hybrid folder (zero install needed)
 npx vexline scan .
 
 # Fail CI if a reachable actively exploited bug (24h ENISA trigger) is found
@@ -87,7 +87,7 @@ export default function CliPage() {
             {[
               "Instant public GitHub repo scanner with no sign-up",
               "BSI TR-03183-2 CycloneDX 1.7 SBOM with SHA-512 hashes",
-              "Zero-install JS/TS reachability & OpenVEX v0.2.0 draft",
+              "Zero-install JS/TS & Python reachability + OpenVEX v0.2.0 draft",
               "Pre-filled Annex VII Technical File & SECURITY.md templates",
               "CI/CD exploit gate (--fail-on-kev) + GitHub Step Summary",
             ].map((item) => (

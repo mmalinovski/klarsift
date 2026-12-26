@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   ),
   title: "Vexline — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
   description:
-    "Cut ~85% of false-alarm npm vulnerability alerts, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
+    "Cut ~85% of false-alarm npm & PyPI vulnerability alerts, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
   openGraph: {
     type: "website",
     siteName: "Vexline",
@@ -57,8 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
                 <p className="max-w-xl leading-relaxed">
                   <strong className="font-medium text-slate-300">Vexline</strong> — Open-source EU
-                  Cyber Resilience Act toolkit for JavaScript &amp; TypeScript teams (BSI TR-03183-2
-                  SBOM + OpenVEX v0.2.0).
+                  Cyber Resilience Act toolkit for JavaScript, TypeScript &amp; Python teams (BSI
+                  TR-03183-2 SBOM + OpenVEX v0.2.0).
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                   <Link href="/benchmark" className="hover:text-sky-400 hover:underline">
