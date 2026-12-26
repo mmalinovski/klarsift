@@ -26,8 +26,16 @@ interface InFlightEntry {
 
 const globalStore = globalThis as unknown as {
   __vexlineInFlight?: Map<string, InFlightEntry>;
+  __vexlineBenchmarkCache?: { rows: LiveBenchmarkRow[]; expiresAt: number } | null;
+  __vexlineBenchmarkInFlight?: Promise<LiveBenchmarkRow[]> | null;
 };
 const inFlightScans = (globalStore.__vexlineInFlight ??= new Map<string, InFlightEntry>());
+
+const BENCHMARK_CACHE_TTL_MS = 10_000;
+
+export function invalidateBenchmarkCache(): void {
+  globalStore.__vexlineBenchmarkCache = null;
+}
 
 function ensureDirs() {
   try {
@@ -48,6 +56,7 @@ export function markScanInFlight(
   error?: string
 ): void {
   inFlightScans.set(slugKey(owner, repo), { status, error, updatedAt: Date.now() });
+  invalidateBenchmarkCache();
 
   // Push real-time event immediately to all connected SSE clients
   const nowIso = new Date().toISOString();
@@ -176,6 +185,7 @@ async function downloadGzippedSbomFromStorage(
 
 export async function saveScanPayload(payload: ScanPayload): Promise<void> {
   clearScanInFlight(payload.report.owner, payload.report.repo);
+  invalidateBenchmarkCache();
 
   // Notify all connected SSE clients immediately with lightweight summary report
   emitVexlineEvent({
@@ -462,6 +472,31 @@ async function fetchRecentDbStatuses(): Promise<
 }
 
 export async function getLiveBenchmarkRows(): Promise<LiveBenchmarkRow[]> {
+  const now = Date.now();
+  if (globalStore.__vexlineBenchmarkCache && now < globalStore.__vexlineBenchmarkCache.expiresAt) {
+    return globalStore.__vexlineBenchmarkCache.rows;
+  }
+  if (globalStore.__vexlineBenchmarkInFlight) {
+    return globalStore.__vexlineBenchmarkInFlight;
+  }
+
+  const loader = fetchLiveBenchmarkRowsUncached()
+    .then((rows) => {
+      globalStore.__vexlineBenchmarkCache = {
+        rows,
+        expiresAt: Date.now() + BENCHMARK_CACHE_TTL_MS,
+      };
+      return rows;
+    })
+    .finally(() => {
+      globalStore.__vexlineBenchmarkInFlight = null;
+    });
+
+  globalStore.__vexlineBenchmarkInFlight = loader;
+  return loader;
+}
+
+async function fetchLiveBenchmarkRowsUncached(): Promise<LiveBenchmarkRow[]> {
   const reportMap = new Map<string, ScanReport>();
   const dbStatuses = new Map<string, { status: LiveScanStatus; error?: string; createdAt: number }>();
 

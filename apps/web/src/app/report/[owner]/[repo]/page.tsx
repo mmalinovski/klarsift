@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { parseGitHubRepoInput } from "@vexline/shared";
 import { getCachedReport } from "@/lib/store";
 import { ReportCockpit } from "@/components/ReportCockpit";
 import { ScanOnDemand } from "@/components/ScanOnDemand";
@@ -10,7 +12,12 @@ export async function generateMetadata({
 }: {
   params: Promise<{ owner: string; repo: string }>;
 }): Promise<Metadata> {
-  const { owner, repo } = await params;
+  const raw = await params;
+  const validated = parseGitHubRepoInput(`${raw.owner}/${raw.repo}`);
+  if (!validated) {
+    return { title: "Repository Not Found | Vexline" };
+  }
+  const { owner, repo } = validated;
   const cached = await getCachedReport(owner, repo, true);
   if (cached) {
     return {
@@ -28,7 +35,13 @@ export default async function ReportPage({
 }: {
   params: Promise<{ owner: string; repo: string }>;
 }) {
-  const { owner, repo } = await params;
+  const raw = await params;
+  const validated = parseGitHubRepoInput(`${raw.owner}/${raw.repo}`);
+  if (!validated) {
+    notFound();
+  }
+
+  const { owner, repo } = validated;
   const report = await getCachedReport(owner, repo, true);
 
   if (!report) {

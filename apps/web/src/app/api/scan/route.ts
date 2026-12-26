@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       markScanInFlight(repoInfo.owner, repoInfo.repo, "failed", errMsg);
       return NextResponse.json(
         { error: errMsg },
-        { status: res.status >= 400 && res.status < 500 ? res.status : 502 }
+        { status: res.status === 503 || (res.status >= 400 && res.status < 500) ? res.status : 502 }
       );
     }
 

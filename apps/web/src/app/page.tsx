@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FileJson2, Radar, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileJson2, Lock, Radar, ShieldCheck } from "lucide-react";
 import { ScannerForm } from "@/components/ScannerForm";
 import { WaitlistBar } from "@/components/WaitlistBar";
 
@@ -143,6 +143,27 @@ export default function HomePage() {
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
             Honest warnings whenever dynamic imports exist
           </span>
+        </div>
+      </section>
+
+      {/* How we keep scans safe */}
+      <section className="rounded-xl border border-slate-800 bg-[#10131b] p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-100">
+              How we keep repository scans safe
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              Scanning untrusted repositories safely matters. Every scan runs as a read-only
+              shallow clone with symlinks, git hooks, and submodules disabled — we never run{" "}
+              <code className="font-mono text-slate-300">npm install</code>, never execute lifecycle
+              scripts, strip all worker environment secrets, and wipe temporary files immediately
+              after finishing.
+            </p>
+          </div>
         </div>
       </section>
 

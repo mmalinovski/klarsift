@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseGitHubRepoInput } from "@vexline/shared";
 import { getCachedReport } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,21 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ owner: string; repo: string }> }
 ) {
-  const { owner, repo } = await context.params;
+  const rawParams = await context.params;
+  const validated = parseGitHubRepoInput(`${rawParams.owner}/${rawParams.repo}`);
+  if (!validated) {
+    const invalidSvg = renderBadgeSvg("Vexline EU CRA", "invalid repo", "#64748b");
+    return new NextResponse(invalidSvg, {
+      status: 400,
+      headers: {
+        "Content-Type": "image/svg+xml; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  const { owner, repo } = validated;
   const url = new URL(request.url);
   const style = url.searchParams.get("metric") || "summary";
 
@@ -94,6 +109,8 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
     },
   });

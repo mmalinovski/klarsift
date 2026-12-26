@@ -8,6 +8,8 @@ import type { ScanReport } from "@vexline/shared";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const MAX_SSE_CLIENTS = 200;
+
 // Track external Supabase writes (e.g. CLI batch scripts or other instances)
 // only while at least one SSE client is connected.
 const globalWatcher = globalThis as unknown as {
@@ -142,6 +144,13 @@ function releaseWatcher() {
 }
 
 export async function GET(request: Request) {
+  if ((globalWatcher.__vexlineSseClients || 0) >= MAX_SSE_CLIENTS) {
+    return new Response("Live stream capacity reached", {
+      status: 503,
+      headers: { "Retry-After": "10" },
+    });
+  }
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({

@@ -33,15 +33,40 @@ export async function safeShallowClone(owner: string, repo: string): Promise<Clo
   const repoUrl = `https://github.com/${owner}/${repo}.git`;
 
   try {
+    // Hardened clone against untrusted public repos:
+    // - Disable symlinks so malicious repos cannot point into /etc or /proc
+    // - Disable git hooks, fsmonitor, submodules, and local file:// protocol
+    // - Limit blob size to 1 MB to prevent huge binary DoS
     await execFileAsync(
       "git",
-      ["clone", "--depth", "1", "--single-branch", "--no-tags", "--filter=blob:limit=1m", repoUrl, repoDir],
+      [
+        "clone",
+        "-c",
+        "core.symlinks=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "submodule.recurse=false",
+        "-c",
+        "protocol.file.allow=never",
+        "--no-recurse-submodules",
+        "--depth",
+        "1",
+        "--single-branch",
+        "--no-tags",
+        "--filter=blob:limit=1m",
+        repoUrl,
+        repoDir,
+      ],
       {
         timeout: 90_000,
         maxBuffer: 10 * 1024 * 1024,
         env: {
           PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
           GIT_TERMINAL_PROMPT: "0",
+          GIT_ALLOW_PROTOCOL: "https",
           HOME: workDir,
         },
       }
@@ -51,6 +76,7 @@ export async function safeShallowClone(owner: string, repo: string): Promise<Clo
       timeout: 5_000,
       env: {
         PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+        HOME: workDir,
       },
     });
 

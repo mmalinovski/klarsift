@@ -1,12 +1,30 @@
 import { NextResponse } from "next/server";
-import { generateAnnexViiDraft, generateSecurityMd, generateSecurityTxt } from "@vexline/shared";
+import {
+  generateAnnexViiDraft,
+  generateSecurityMd,
+  generateSecurityTxt,
+  parseGitHubRepoInput,
+} from "@vexline/shared";
 import { getCachedArtifact, getCachedReport } from "@/lib/store";
+
+function sanitizeFilenameSegment(value: string): string {
+  return value.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 80);
+}
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ owner: string; repo: string }> }
 ) {
-  const { owner, repo } = await context.params;
+  const rawParams = await context.params;
+  const validated = parseGitHubRepoInput(`${rawParams.owner}/${rawParams.repo}`);
+  if (!validated) {
+    return NextResponse.json({ error: "Invalid repository identifier." }, { status: 400 });
+  }
+
+  const { owner, repo } = validated;
+  const safeOwner = sanitizeFilenameSegment(owner);
+  const safeRepo = sanitizeFilenameSegment(repo);
+
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") || "report";
 
@@ -15,6 +33,7 @@ export async function GET(
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
         "Content-Disposition": `attachment; filename="SECURITY.md"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -24,6 +43,7 @@ export async function GET(
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Content-Disposition": `attachment; filename="security.txt"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -36,7 +56,8 @@ export async function GET(
     return new NextResponse(generateAnnexViiDraft(report), {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${owner}-${repo}-annex-vii-draft.md"`,
+        "Content-Disposition": `attachment; filename="${safeOwner}-${safeRepo}-annex-vii-draft.md"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -46,11 +67,15 @@ export async function GET(
     if (!artifact) {
       return NextResponse.json({ error: "Artifact not found. Run a scan first." }, { status: 404 });
     }
-    const filename = format === "sbom" ? `${owner}-${repo}-sbom.cdx.json` : `${owner}-${repo}-vex.openvex.json`;
+    const filename =
+      format === "sbom"
+        ? `${safeOwner}-${safeRepo}-sbom.cdx.json`
+        : `${safeOwner}-${safeRepo}-vex.openvex.json`;
     return new NextResponse(JSON.stringify(artifact, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }

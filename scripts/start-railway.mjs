@@ -1,14 +1,17 @@
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 
 const webPort = process.env.PORT || "3000";
 const workerPort = process.env.WORKER_PORT || "4001";
+// Generate a strong random per-boot internal secret if none is explicitly configured
 const internalKey =
   process.env.VEXLINE_WORKER_API_KEY ||
   process.env.WORKER_API_KEY ||
-  "vexline-internal-railway-key";
+  crypto.randomBytes(32).toString("hex");
 
 const sharedEnv = {
   ...process.env,
+  WORKER_HOST: "127.0.0.1",
   WORKER_PORT: workerPort,
   WORKER_API_KEY: internalKey,
   VEXLINE_WORKER_URL: `http://127.0.0.1:${workerPort}`,

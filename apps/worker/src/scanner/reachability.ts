@@ -48,10 +48,12 @@ function walkFiles(dir: string, predicate: (entryName: string) => boolean, out: 
 
   for (const entry of entries) {
     if (out.length >= maxFiles) break;
+    // Never follow symlinks from untrusted repositories
+    if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
       walkFiles(path.join(dir, entry.name), predicate, out, maxFiles);
-    } else if (predicate(entry.name)) {
+    } else if (entry.isFile() && predicate(entry.name)) {
       out.push(path.join(dir, entry.name));
     }
   }

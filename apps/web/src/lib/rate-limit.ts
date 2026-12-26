@@ -3,17 +3,38 @@ interface Bucket {
   resetAt: number;
 }
 
+const MAX_BUCKETS = 10_000;
+
 const globalRate = globalThis as unknown as {
   __vexlineRateBuckets?: Map<string, Bucket>;
+  __vexlineRateOps?: number;
 };
 const buckets = (globalRate.__vexlineRateBuckets ??= new Map<string, Bucket>());
+
+function pruneExpiredBuckets(now: number): void {
+  for (const [key, bucket] of buckets.entries()) {
+    if (now >= bucket.resetAt) {
+      buckets.delete(key);
+    }
+  }
+  // Hard cap to guarantee bounded memory under distributed bot traffic
+  if (buckets.size > MAX_BUCKETS) {
+    const excess = buckets.size - MAX_BUCKETS;
+    let removed = 0;
+    for (const key of buckets.keys()) {
+      buckets.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+}
 
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim();
+    return forwarded.split(",")[0].trim().slice(0, 64);
   }
-  return request.headers.get("x-real-ip")?.trim() || "local";
+  return (request.headers.get("x-real-ip")?.trim() || "local").slice(0, 64);
 }
 
 export function checkRateLimit(
@@ -23,6 +44,11 @@ export function checkRateLimit(
   windowMs: number
 ): { allowed: boolean; remaining: number; retryAfterSec: number } {
   const now = Date.now();
+  globalRate.__vexlineRateOps = (globalRate.__vexlineRateOps || 0) + 1;
+  if (globalRate.__vexlineRateOps % 100 === 0 || buckets.size > MAX_BUCKETS) {
+    pruneExpiredBuckets(now);
+  }
+
   const key = `${namespace}:${ip}`;
   const current = buckets.get(key);
 

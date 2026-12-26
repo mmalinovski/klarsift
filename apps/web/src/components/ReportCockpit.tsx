@@ -11,6 +11,7 @@ import {
   FileCode2,
   Info,
   RefreshCw,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   XCircle,
@@ -254,11 +255,27 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   }
 
   const apiBase = `/api/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
+  const safeGitHubUrl = `https://github.com/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const appOrigin =
     process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app";
   const badgePath = `/api/badge/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const reportFullUrl = `${appOrigin}/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const badgeMarkdown = `[![Vexline EU CRA Readiness](${appOrigin}${badgePath})](${reportFullUrl})`;
+
+  async function handleShareReport() {
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : reportFullUrl;
+    const shareTitle = `${report.owner}/${report.repo} — ${report.metrics.noiseReductionPct}% npm CVE noise cut | Vexline`;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: shareTitle, url: shareUrl });
+        return;
+      } catch {
+        // User canceled native share or unsupported; fall back to clipboard
+      }
+    }
+    await copyText("share-url", "report link", shareUrl);
+  }
 
   return (
     <div className="space-y-6">
@@ -281,9 +298,9 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
               {report.owner}/{report.repo}
             </span>
             <a
-              href={report.repoUrl}
+              href={safeGitHubUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label={`Open ${report.owner}/${report.repo} on GitHub`}
               className="shrink-0 text-slate-500 transition hover:text-sky-400"
             >
@@ -317,6 +334,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">annex-vii-draft.md</span>
           </a>
+          <button
+            type="button"
+            onClick={() => void handleShareReport()}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-[#10131b] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
+          >
+            <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{copiedKey === "share-url" ? "Link Copied!" : "Share"}</span>
+          </button>
           <button
             type="button"
             disabled={rescanning}
