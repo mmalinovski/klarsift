@@ -83,12 +83,15 @@ export function inspectCraHygiene(repoDir: string): CraHygiene {
   const existsAny = (relPaths: string[]) => relPaths.some((p) => fs.existsSync(path.join(repoDir, p)));
 
   const hasSecurityMd = existsAny(["SECURITY.md", "security.md", ".github/SECURITY.md", "docs/SECURITY.md"]);
-  const hasSecurityTxt = existsAny([
+  const hasRootSecurityTxt = existsAny([
     ".well-known/security.txt",
     "public/.well-known/security.txt",
     "static/.well-known/security.txt",
     "security.txt",
   ]);
+  const hasSecurityTxt =
+    hasRootSecurityTxt ||
+    walkFiles(repoDir, (name) => name === "security.txt", [], 5).length > 0;
   const hasLicense = existsAny(["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"]);
   const hasDependabotOrRenovate = existsAny([
     ".github/dependabot.yml",

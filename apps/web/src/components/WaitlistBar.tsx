@@ -25,6 +25,7 @@ export function WaitlistBar({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -45,7 +46,7 @@ export function WaitlistBar({
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmed, repoUrl, source }),
+        body: JSON.stringify({ email: trimmed, website, repoUrl, source }),
       });
       let data: { error?: string } = {};
       try {
@@ -107,6 +108,17 @@ export function WaitlistBar({
             noValidate
             className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto"
           >
+            {/* Hidden spam honeypot — invisible to humans and assistive tech */}
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             <label htmlFor={inputId} className="sr-only">
               Work email address
             </label>

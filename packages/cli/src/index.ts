@@ -77,10 +77,12 @@ function walkFiles(dir: string, predicate: (name: string) => boolean, out: strin
   }
   for (const e of entries) {
     if (out.length >= max) break;
+    // Never follow symlinks from untrusted repositories
+    if (e.isSymbolicLink()) continue;
     if (e.isDirectory()) {
       if (SKIP_DIRS.has(e.name)) continue;
       walkFiles(path.join(dir, e.name), predicate, out, max);
-    } else if (predicate(e.name)) {
+    } else if (e.isFile() && predicate(e.name)) {
       out.push(path.join(dir, e.name));
     }
   }
@@ -128,7 +130,10 @@ async function detectGitMeta(repoDir: string): Promise<{ owner: string; repo: st
 function inspectHygiene(repoDir: string): CraHygiene {
   const existsAny = (rel: string[]) => rel.some((p) => fs.existsSync(path.join(repoDir, p)));
   const hasSecurityMd = existsAny(["SECURITY.md", "security.md", ".github/SECURITY.md", "docs/SECURITY.md"]);
-  const hasSecurityTxt = existsAny([".well-known/security.txt", "public/.well-known/security.txt", "static/.well-known/security.txt"]);
+  const hasRootSecurityTxt = existsAny([".well-known/security.txt", "public/.well-known/security.txt", "static/.well-known/security.txt", "security.txt"]);
+  const hasSecurityTxt =
+    hasRootSecurityTxt ||
+    walkFiles(repoDir, (name) => name === "security.txt", [], 5).length > 0;
   const hasLicense = existsAny(["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"]);
   const hasDependabotOrRenovate = existsAny([".github/dependabot.yml", ".github/dependabot.yaml", "renovate.json", ".renovaterc.json"]);
   const hasDockerfile = existsAny(["Dockerfile", "dockerfile", "docker/Dockerfile", "docker-compose.yml", "compose.yaml"]);
@@ -150,7 +155,14 @@ export interface LocalScanOutput {
   annexViiMarkdown: string;
 }
 
-export async function scanLocalDirectory(targetDir: string): Promise<LocalScanOutput> {
+export interface LocalScanOptions {
+  offline?: boolean;
+}
+
+export async function scanLocalDirectory(
+  targetDir: string,
+  options: LocalScanOptions = {}
+): Promise<LocalScanOutput> {
   const repoDir = path.resolve(targetDir);
   if (!fs.existsSync(repoDir)) {
     throw new Error(`Directory not found: ${repoDir}`);
@@ -350,71 +362,95 @@ export async function scanLocalDirectory(targetDir: string): Promise<LocalScanOu
   }
   const astMs = Math.round(performance.now() - tAst0);
 
-  // OSV.dev + CISA KEV
+  // OSV.dev + CISA KEV (prioritize reachable PURLs first so a 24h ENISA KEV is never truncated)
   const tOsv0 = performance.now();
   const purlComps = components.filter((c): c is RawCdxComponent & { purl: string } => Boolean(c.purl));
   const rawMatches = new Map<string, string[]>();
-  const uniqueIds = new Set<string>();
+  const reachableIds = new Set<string>();
+  const otherIds = new Set<string>();
+  const reachablePurls = new Set<string>();
 
-  const kevSetPromise = fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { signal: AbortSignal.timeout(10_000) })
-    .then((r) => (r.ok ? r.json() : { vulnerabilities: [] }))
-    .then((d: unknown) => new Set(((d as { vulnerabilities?: Array<{ cveID?: string }> }).vulnerabilities || []).map((v) => v.cveID).filter((x): x is string => Boolean(x))))
-    .catch(() => new Set<string>());
-
-  for (let i = 0; i < purlComps.length; i += 500) {
-    const chunk = purlComps.slice(i, i + 500);
-    const res = await fetch("https://api.osv.dev/v1/querybatch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ queries: chunk.map((c) => ({ package: { purl: c.purl } })) }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!res.ok) throw new Error(`OSV.dev querybatch HTTP ${res.status}`);
-    const data = (await res.json()) as { results?: Array<{ vulns?: Array<{ id: string }> }> };
-    chunk.forEach((comp, idx) => {
-      const ids = (data.results?.[idx]?.vulns || []).map((v) => v.id);
-      if (ids.length > 0) {
-        rawMatches.set(comp.purl, ids);
-        ids.forEach((id) => uniqueIds.add(id));
-      }
-    });
+  for (const comp of components) {
+    if (!comp.purl) continue;
+    const ref = comp["bom-ref"] || comp.purl;
+    const name = fullName(comp);
+    const props = comp.properties || [];
+    const isDev = props.some((p) => p.name === "cdx:npm:package:development" && p.value === "true") || (devDeps.has(name) && !prodDeps.has(name));
+    const isTypeOnly = props.some((p) => p.name === "cdx:npm:package:type-only" && p.value === "true") || (typeOnlyImports.has(name) && !runtimeImports.has(name));
+    if (reachableRefs.has(ref) && !isDev && !isTypeOnly) {
+      reachablePurls.add(comp.purl);
+    }
   }
 
-  const kevSet = await kevSetPromise;
+  let kevSet = new Set<string>();
   const detailMap = new Map<string, { aliases?: string[]; summary?: string; severity?: string; fixedVersion?: string | null }>();
-  const idsList = [...uniqueIds].slice(0, 80);
-  for (let i = 0; i < idsList.length; i += 12) {
-    const batch = idsList.slice(i, i + 12);
-    await Promise.all(
-      batch.map(async (id) => {
-        try {
-          const r = await fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(8_000) });
-          if (!r.ok) return;
-          const d = (await r.json()) as {
-            aliases?: string[];
-            summary?: string;
-            database_specific?: { severity?: string };
-            affected?: Array<{ ranges?: Array<{ events?: Array<{ fixed?: string }> }> }>;
-          };
-          let fixedVersion: string | null = null;
-          for (const a of d.affected || []) {
-            for (const rng of a.ranges || []) {
-              for (const ev of rng.events || []) {
-                if (ev.fixed) {
-                  fixedVersion = ev.fixed;
-                  break;
+
+  if (!options.offline) {
+    const kevSetPromise = fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { signal: AbortSignal.timeout(10_000) })
+      .then((r) => (r.ok ? r.json() : { vulnerabilities: [] }))
+      .then((d: unknown) => new Set(((d as { vulnerabilities?: Array<{ cveID?: string }> }).vulnerabilities || []).map((v) => v.cveID).filter((x): x is string => Boolean(x))))
+      .catch(() => new Set<string>());
+
+    for (let i = 0; i < purlComps.length; i += 500) {
+      const chunk = purlComps.slice(i, i + 500);
+      const res = await fetch("https://api.osv.dev/v1/querybatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queries: chunk.map((c) => ({ package: { purl: c.purl } })) }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`OSV.dev querybatch HTTP ${res.status}`);
+      const data = (await res.json()) as { results?: Array<{ vulns?: Array<{ id: string }> }> };
+      chunk.forEach((comp, idx) => {
+        const ids = (data.results?.[idx]?.vulns || []).map((v) => v.id);
+        if (ids.length > 0) {
+          rawMatches.set(comp.purl, ids);
+          const isReach = reachablePurls.has(comp.purl);
+          ids.forEach((id) => {
+            if (isReach) reachableIds.add(id);
+            else otherIds.add(id);
+          });
+        }
+      });
+    }
+
+    kevSet = await kevSetPromise;
+    const nonReachableOnly = [...otherIds].filter((id) => !reachableIds.has(id));
+    const remainingBudget = Math.max(0, 250 - reachableIds.size);
+    const idsList = [...reachableIds, ...nonReachableOnly.slice(0, remainingBudget)];
+    for (let i = 0; i < idsList.length; i += 16) {
+      const batch = idsList.slice(i, i + 16);
+      await Promise.all(
+        batch.map(async (id) => {
+          try {
+            const r = await fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(8_000) });
+            if (!r.ok) return;
+            const d = (await r.json()) as {
+              aliases?: string[];
+              summary?: string;
+              database_specific?: { severity?: string };
+              affected?: Array<{ ranges?: Array<{ events?: Array<{ fixed?: string }> }> }>;
+            };
+            let fixedVersion: string | null = null;
+            for (const a of d.affected || []) {
+              for (const rng of a.ranges || []) {
+                for (const ev of rng.events || []) {
+                  if (ev.fixed) {
+                    fixedVersion = ev.fixed;
+                    break;
+                  }
                 }
+                if (fixedVersion) break;
               }
               if (fixedVersion) break;
             }
-            if (fixedVersion) break;
+            detailMap.set(id, { aliases: d.aliases, summary: d.summary, severity: d.database_specific?.severity, fixedVersion });
+          } catch {
+            // ignore
           }
-          detailMap.set(id, { aliases: d.aliases, summary: d.summary, severity: d.database_specific?.severity, fixedVersion });
-        } catch {
-          // ignore
-        }
-      })
-    );
+        })
+      );
+    }
   }
   const osvMs = Math.round(performance.now() - tOsv0);
 
@@ -518,6 +554,17 @@ export async function scanLocalDirectory(targetDir: string): Promise<LocalScanOu
     });
   }
 
+  // Sort: reachable + KEV first, then highest vuln count (matches web/worker)
+  findings.sort((a, b) => {
+    const aReach = a.tier === "reachable" ? 0 : 1;
+    const bReach = b.tier === "reachable" ? 0 : 1;
+    if (aReach !== bReach) return aReach - bReach;
+    const aKev = a.vulnerabilities.some((v) => v.isKev) ? 0 : 1;
+    const bKev = b.vulnerabilities.some((v) => v.isKev) ? 0 : 1;
+    if (aKev !== bKev) return aKev - bKev;
+    return b.vulnerabilities.length - a.vulnerabilities.length;
+  });
+
   const noiseReductionPct = rawVulnCount > 0 ? Math.round((prunedVulnCount / rawVulnCount) * 100) : 0;
 
   const report: ScanReport = {
@@ -549,7 +596,7 @@ export async function scanLocalDirectory(targetDir: string): Promise<LocalScanOu
 
   const vex: OpenVexDocument = {
     "@context": "https://openvex.dev/ns/v0.2.0",
-    "@id": `https://vexline.dev/vex/${gitMeta.owner}/${gitMeta.repo}/${gitMeta.commitSha.slice(0, 12)}`,
+    "@id": `https://vexline-production.up.railway.app/api/report/${encodeURIComponent(gitMeta.owner)}/${encodeURIComponent(gitMeta.repo)}?format=vex&commit=${gitMeta.commitSha.slice(0, 12)}`,
     author: "Vexline CLI (draft — human sign-off recommended)",
     timestamp: new Date().toISOString(),
     version: 1,

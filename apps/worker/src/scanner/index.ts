@@ -21,9 +21,27 @@ export async function runFullRepoScan(owner: string, repo: string): Promise<Scan
     const hygiene = inspectCraHygiene(clone.repoDir);
     const sbomRes = await generateBsiSbom(clone.repoDir, clone.workDir);
     const reach = analyzeTypeScriptReachability(clone.repoDir, sbomRes.bom);
-    const osvRes = await queryOsvAndKev(sbomRes.bom.components || []);
-
     const components = sbomRes.bom.components || [];
+
+    // Compute reachable PURLs first so OSV.dev detail resolution prioritizes all reachable alerts (never miss a 24h ENISA KEV)
+    const reachablePurls = new Set<string>();
+    for (const comp of components) {
+      if (!comp.purl) continue;
+      const ref = comp["bom-ref"] || comp.purl;
+      const name = fullComponentName(comp);
+      const props = comp.properties || [];
+      const isDev =
+        props.some((p) => p.name === "cdx:npm:package:development" && p.value === "true") ||
+        (reach.devDeps.has(name) && !reach.prodDeps.has(name));
+      const isTypeOnly =
+        props.some((p) => p.name === "cdx:npm:package:type-only" && p.value === "true") ||
+        (reach.typeOnlyImports.has(name) && !reach.runtimeImports.has(name));
+      if (reach.reachableRefs.has(ref) && !isDev && !isTypeOnly) {
+        reachablePurls.add(comp.purl);
+      }
+    }
+
+    const osvRes = await queryOsvAndKev(components, reachablePurls);
     const findings: PackageFinding[] = [];
     const componentSummaries: SbomComponentSummary[] = [];
 

@@ -5,6 +5,21 @@ let cachedKevSet: Set<string> | null = null;
 let cachedKevFetchedAt = 0;
 const KEV_TTL_MS = 6 * 60 * 60 * 1000;
 
+interface OsvDetail {
+  id: string;
+  aliases?: string[];
+  summary?: string;
+  database_specific?: { severity?: string };
+  affected?: Array<{
+    ranges?: Array<{ events?: Array<{ fixed?: string }> }>;
+  }>;
+}
+
+// 6-hour in-memory cache of OSV vulnerability details (dramatically speeds up scans & avoids caps)
+const OSV_DETAIL_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_OSV_CACHE_ENTRIES = 5_000;
+const osvDetailCache = new Map<string, { detail: OsvDetail; expiresAt: number }>();
+
 async function getCisaKevSet(): Promise<Set<string>> {
   const now = Date.now();
   if (cachedKevSet && now - cachedKevFetchedAt < KEV_TTL_MS) {
@@ -27,16 +42,6 @@ async function getCisaKevSet(): Promise<Set<string>> {
   }
 }
 
-interface OsvDetail {
-  id: string;
-  aliases?: string[];
-  summary?: string;
-  database_specific?: { severity?: string };
-  affected?: Array<{
-    ranges?: Array<{ events?: Array<{ fixed?: string }> }>;
-  }>;
-}
-
 function normalizeSeverity(raw?: string): VulnerabilityEntry["severity"] {
   const upper = (raw || "").toUpperCase();
   if (upper === "CRITICAL") return "CRITICAL";
@@ -47,12 +52,24 @@ function normalizeSeverity(raw?: string): VulnerabilityEntry["severity"] {
 }
 
 async function fetchOsvDetail(id: string): Promise<OsvDetail | null> {
+  const now = Date.now();
+  const cached = osvDetailCache.get(id);
+  if (cached && now < cached.expiresAt) {
+    return cached.detail;
+  }
+
   try {
     const res = await fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return null;
-    return (await res.json()) as OsvDetail;
+    const detail = (await res.json()) as OsvDetail;
+    if (osvDetailCache.size >= MAX_OSV_CACHE_ENTRIES) {
+      const oldestKey = osvDetailCache.keys().next().value;
+      if (oldestKey) osvDetailCache.delete(oldestKey);
+    }
+    osvDetailCache.set(id, { detail, expiresAt: now + OSV_DETAIL_TTL_MS });
+    return detail;
   } catch {
     return null;
   }
@@ -63,11 +80,15 @@ export interface OsvQueryResult {
   durationMs: number;
 }
 
-export async function queryOsvAndKev(components: RawCdxComponent[]): Promise<OsvQueryResult> {
+export async function queryOsvAndKev(
+  components: RawCdxComponent[],
+  reachablePurls?: Set<string>
+): Promise<OsvQueryResult> {
   const t0 = performance.now();
   const purlComps = components.filter((c): c is RawCdxComponent & { purl: string } => Boolean(c.purl));
   const rawMatches = new Map<string, string[]>();
-  const uniqueIds = new Set<string>();
+  const reachableIds = new Set<string>();
+  const otherIds = new Set<string>();
 
   const kevPromise = getCisaKevSet();
 
@@ -90,18 +111,25 @@ export async function queryOsvAndKev(components: RawCdxComponent[]): Promise<Osv
       const ids = (results[idx]?.vulns || []).map((v) => v.id);
       if (ids.length > 0) {
         rawMatches.set(comp.purl, ids);
-        ids.forEach((id) => uniqueIds.add(id));
+        const isReach = Boolean(reachablePurls && reachablePurls.has(comp.purl));
+        ids.forEach((id) => {
+          if (isReach) reachableIds.add(id);
+          else otherIds.add(id);
+        });
       }
     });
   }
 
-  // Resolve full OSV metadata & CVE aliases (cap concurrent fetches at 12, max 80 unique vulns for speed)
+  // Always resolve ALL reachable vulnerability details first (never miss a reachable 24h ENISA KEV),
+  // then fill remaining budget up to 250 with non-reachable details.
   const kevSet = await kevPromise;
   const detailMap = new Map<string, OsvDetail>();
-  const idsToFetch = [...uniqueIds].slice(0, 80);
+  const nonReachableOnly = [...otherIds].filter((id) => !reachableIds.has(id));
+  const remainingBudget = Math.max(0, 250 - reachableIds.size);
+  const idsToFetch = [...reachableIds, ...nonReachableOnly.slice(0, remainingBudget)];
 
-  for (let i = 0; i < idsToFetch.length; i += 12) {
-    const batch = idsToFetch.slice(i, i + 12);
+  for (let i = 0; i < idsToFetch.length; i += 16) {
+    const batch = idsToFetch.slice(i, i + 16);
     const details = await Promise.all(batch.map((id) => fetchOsvDetail(id)));
     details.forEach((d) => {
       if (d) detailMap.set(d.id, d);

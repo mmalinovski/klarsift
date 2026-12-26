@@ -21,9 +21,13 @@ export function buildOpenVexDocument(
     }))
   );
 
+  const appUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app"
+  ).replace(/\/+$/, "");
+
   return {
     "@context": "https://openvex.dev/ns/v0.2.0",
-    "@id": `https://vexline.dev/vex/${owner}/${repo}/${commitSha.slice(0, 12)}`,
+    "@id": `${appUrl}/api/report/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}?format=vex&commit=${commitSha.slice(0, 12)}`,
     author: "Vexline Automated Reachability Analyzer (draft — human sign-off recommended)",
     timestamp: new Date().toISOString(),
     version: 1,

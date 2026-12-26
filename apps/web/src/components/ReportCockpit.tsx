@@ -608,6 +608,9 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
               <p className="text-xs text-slate-400">
                 Showing {filteredComponents.length} of{" "}
                 {report.components.length.toLocaleString("en-US")} packages
+                {report.components.length > 250 && !sbomFilter.trim()
+                  ? " (first 250 shown — search above or download sbom.cdx.json for the full list)"
+                  : ""}
               </p>
             </div>
 

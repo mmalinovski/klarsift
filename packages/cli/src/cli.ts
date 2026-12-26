@@ -1,7 +1,18 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { scanLocalDirectory } from "./index.js";
+
+function readCliVersion(): string {
+  try {
+    const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
+    return pkg.version || "0.1.2";
+  } catch {
+    return "0.1.2";
+  }
+}
 
 function parseArgs(argv: string[]) {
   const args = argv.slice(2);
@@ -11,11 +22,12 @@ function parseArgs(argv: string[]) {
   let failOnKev = false;
   let failOnReachable = false;
   let jsonOnly = false;
+  let offline = false;
   let githubSummary = Boolean(process.env.GITHUB_STEP_SUMMARY);
 
   let idx = 0;
   if (args[0] && !args[0].startsWith("-")) {
-    if (args[0] === "scan" || args[0] === "help") {
+    if (args[0] === "scan" || args[0] === "help" || args[0] === "version") {
       command = args[0];
       idx = 1;
     }
@@ -25,6 +37,8 @@ function parseArgs(argv: string[]) {
     const a = args[idx];
     if (a === "--help" || a === "-h") {
       command = "help";
+    } else if (a === "--version" || a === "-v") {
+      command = "version";
     } else if (a === "--out" || a === "-o") {
       outDir = args[++idx] || outDir;
     } else if (a === "--fail-on-kev") {
@@ -33,6 +47,8 @@ function parseArgs(argv: string[]) {
       failOnReachable = true;
     } else if (a === "--json") {
       jsonOnly = true;
+    } else if (a === "--offline") {
+      offline = true;
     } else if (a === "--github-summary") {
       githubSummary = true;
     } else if (!a.startsWith("-")) {
@@ -40,11 +56,11 @@ function parseArgs(argv: string[]) {
     }
   }
 
-  return { command, targetDir, outDir, failOnKev, failOnReachable, jsonOnly, githubSummary };
+  return { command, targetDir, outDir, failOnKev, failOnReachable, jsonOnly, offline, githubSummary };
 }
 
 function printHelp() {
-  console.log(`Vexline CLI — EU Cyber Resilience Act (CRA) Reachability & OpenVEX Scanner
+  console.log(`Vexline CLI v${readCliVersion()} — EU Cyber Resilience Act (CRA) Reachability & OpenVEX Scanner
 
 Usage:
   vexline scan [dir] [options]
@@ -53,8 +69,10 @@ Options:
   -o, --out <dir>        Output directory for artifacts (default: ./vexline-out)
   --fail-on-kev          Exit 1 if any reachable CISA KEV (24h ENISA trigger) is found
   --fail-on-reachable    Exit 1 if any reachable vulnerability is found
+  --offline              Skip live OSV.dev & CISA KEV network queries (SBOM + AST only)
   --json                 Print raw JSON report to stdout
   --github-summary       Write Markdown summary to $GITHUB_STEP_SUMMARY
+  -v, --version          Show CLI version
   -h, --help             Show this help message
 `);
 }
@@ -65,8 +83,12 @@ async function main() {
     printHelp();
     return;
   }
+  if (opts.command === "version") {
+    console.log(readCliVersion());
+    return;
+  }
 
-  const result = await scanLocalDirectory(opts.targetDir);
+  const result = await scanLocalDirectory(opts.targetDir, { offline: opts.offline });
   const { report, sbom, vex, annexViiMarkdown } = result;
 
   const absOut = path.resolve(opts.outDir);
@@ -100,8 +122,12 @@ async function main() {
     console.log(`\nVexline EU CRA Scan — ${report.owner}/${report.repo} (${report.commitSha.slice(0, 7)})`);
     console.log(`  Files parsed:  ${report.metrics.sourceFilesParsed} JS/TS files (${report.durationMs.ast}ms)`);
     console.log(`  SBOM (BSI):    ${report.bsiCheck.score}% — CycloneDX ${report.bsiCheck.specVersion} (${report.metrics.totalComponents} deps, ${report.bsiCheck.withHashes} hashes)`);
-    console.log(`  Vulns pruned:  ${report.metrics.rawVulnCount} raw -> ${report.metrics.reachableVulnCount} reachable (${report.metrics.noiseReductionPct}% noise cut)`);
-    console.log(`  24h ENISA KEV: ${report.metrics.reachableKevCount} reachable actively exploited CVE(s)`);
+    if (opts.offline) {
+      console.log(`  Vulns pruned:  skipped (--offline mode)`);
+    } else {
+      console.log(`  Vulns pruned:  ${report.metrics.rawVulnCount} raw -> ${report.metrics.reachableVulnCount} reachable (${report.metrics.noiseReductionPct}% noise cut)`);
+      console.log(`  24h ENISA KEV: ${report.metrics.reachableKevCount} reachable actively exploited CVE(s)`);
+    }
     console.log(`  CRA Hygiene:   ${report.hygiene.score}% (SECURITY.md: ${report.hygiene.hasSecurityMd ? "ok" : "MISSING"}, security.txt: ${report.hygiene.hasSecurityTxt ? "ok" : "MISSING"})`);
     console.log(`  Artifacts:     ${absOut}/{sbom.cdx.json, vex.openvex.json, annex-vii-draft.md, cra-report.json}\n`);
   }

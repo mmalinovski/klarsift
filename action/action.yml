@@ -25,6 +25,14 @@ inputs:
     description: "Upload generated SBOM, OpenVEX, and Annex VII draft as workflow artifacts"
     required: false
     default: "true"
+  cli-version:
+    description: "Pinned vexline npm version to run (defaults to 0.1.2)"
+    required: false
+    default: "0.1.2"
+  use-local:
+    description: "Build and run CLI from this action repository instead of npm (used for self-CI)"
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -34,24 +42,38 @@ runs:
       with:
         node-version: "22"
 
-    - name: Install Vexline CLI
-      shell: bash
-      run: |
-        cd "${{ github.action_path }}/../packages/cli"
-        npm install --no-audit --no-fund
-        npm run build
-
     - name: Run Vexline CRA Scan
       shell: bash
+      env:
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_FAIL_ON_KEV: ${{ inputs.fail-on-kev }}
+        INPUT_FAIL_ON_REACHABLE: ${{ inputs.fail-on-reachable }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_USE_LOCAL: ${{ inputs.use-local }}
+        ACTION_ROOT: ${{ github.action_path }}
       run: |
-        FLAGS="--out ${{ inputs.output-dir }} --github-summary"
-        if [ "${{ inputs.fail-on-kev }}" = "true" ]; then
-          FLAGS="$FLAGS --fail-on-kev"
+        set -euo pipefail
+        ARGS=("scan" "$INPUT_DIRECTORY" "--out" "$INPUT_OUTPUT_DIR" "--github-summary")
+        if [ "$INPUT_FAIL_ON_KEV" = "true" ]; then
+          ARGS+=("--fail-on-kev")
         fi
-        if [ "${{ inputs.fail-on-reachable }}" = "true" ]; then
-          FLAGS="$FLAGS --fail-on-reachable"
+        if [ "$INPUT_FAIL_ON_REACHABLE" = "true" ]; then
+          ARGS+=("--fail-on-reachable")
         fi
-        node "${{ github.action_path }}/../packages/cli/dist/cli.js" scan "${{ inputs.directory }}" $FLAGS
+
+        if [ "$INPUT_USE_LOCAL" = "true" ]; then
+          (
+            cd "$ACTION_ROOT/../packages/cli"
+            if [ ! -f "dist/cli.js" ]; then
+              npm install --no-audit --no-fund
+              npm run build
+            fi
+          )
+          node "$ACTION_ROOT/../packages/cli/dist/cli.js" "${ARGS[@]}"
+        else
+          npx --yes "vexline@${INPUT_CLI_VERSION}" "${ARGS[@]}"
+        fi
 
     - name: Upload CRA Compliance Artifacts
       if: always() && inputs.upload-artifacts == 'true'
