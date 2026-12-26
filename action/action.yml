@@ -34,6 +34,13 @@ runs:
       with:
         node-version: "22"
 
+    - name: Install Vexline CLI
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}/../packages/cli"
+        npm install --no-audit --no-fund
+        npm run build
+
     - name: Run Vexline CRA Scan
       shell: bash
       run: |
@@ -44,7 +51,7 @@ runs:
         if [ "${{ inputs.fail-on-reachable }}" = "true" ]; then
           FLAGS="$FLAGS --fail-on-reachable"
         fi
-        npx --yes @vexline/cli scan "${{ inputs.directory }}" $FLAGS
+        node "${{ github.action_path }}/../packages/cli/dist/cli.js" scan "${{ inputs.directory }}" $FLAGS
 
     - name: Upload CRA Compliance Artifacts
       if: always() && inputs.upload-artifacts == 'true'

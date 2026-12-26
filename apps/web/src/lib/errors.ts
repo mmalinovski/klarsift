@@ -30,7 +30,7 @@ export function humanizeError(raw: unknown, status?: number): string {
     lower.includes("aborted") ||
     status === 504
   ) {
-    return "This repository is huge and took longer than our 3-minute web scan limit. Try running the free CLI locally (`npx @vexline/cli scan .`) for instant, unlimited scans.";
+    return "This repository is huge and took longer than our 3-minute web scan limit. Try running the free CLI locally (`npx vexline scan .`) for instant, unlimited scans.";
   }
 
   if (

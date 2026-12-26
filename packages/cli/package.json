@@ -1,9 +1,38 @@
 {
-  "name": "@vexline/cli",
+  "name": "vexline",
   "version": "0.1.0",
-  "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS repositories",
+  "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 CycloneDX 1.7 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS repositories",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://vexline-production.up.railway.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mmalinovski/vexline.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/mmalinovski/vexline/issues"
+  },
+  "keywords": [
+    "eu-cra",
+    "cyber-resilience-act",
+    "sbom",
+    "cyclonedx",
+    "openvex",
+    "vex",
+    "reachability",
+    "bsi-tr-03183",
+    "security",
+    "kev",
+    "enisa"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "bin": {
     "vexline": "./dist/cli.js"
   },
@@ -11,11 +40,11 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@cyclonedx/cdxgen": "^12.9.0",
-    "@vexline/shared": "*",
     "typescript": "^5.7.3"
   },
   "devDependencies": {

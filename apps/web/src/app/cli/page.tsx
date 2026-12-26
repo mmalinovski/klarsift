@@ -27,10 +27,10 @@ jobs:
           upload-artifacts: "true"`;
 
 const CLI_USAGE = `# Scan any local JS/TS folder (no npm install needed)
-npx @vexline/cli scan .
+npx vexline scan .
 
 # Fail CI if a reachable actively exploited bug (24h ENISA trigger) is found
-npx @vexline/cli scan . --out ./cra-bundle --fail-on-kev
+npx vexline scan . --out ./cra-bundle --fail-on-kev
 
 # Files generated in ./cra-bundle/:
 #   sbom.cdx.json       -> EU-ready CycloneDX 1.7 SBOM with SHA-512 hashes
@@ -59,7 +59,7 @@ export default function CliPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <CopyCodeCard
           icon={<Terminal className="h-4 w-4 text-sky-400" aria-hidden="true" />}
-          title="Local CLI (@vexline/cli)"
+          title="Local CLI (vexline)"
           subtitle="Runs straight on your source files without executing untrusted install scripts."
           code={CLI_USAGE}
           copyLabel="CLI commands"

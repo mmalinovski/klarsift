@@ -17,7 +17,7 @@ import {
   type ScanReport,
   type VexJustification,
   type VulnerabilityEntry,
-} from "@vexline/shared";
+} from "./shared-types.js";
 
 const execFileAsync = promisify(execFile);
 

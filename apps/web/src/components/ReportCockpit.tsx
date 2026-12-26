@@ -254,6 +254,11 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   }
 
   const apiBase = `/api/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
+  const appOrigin =
+    process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app";
+  const badgePath = `/api/badge/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
+  const reportFullUrl = `${appOrigin}/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
+  const badgeMarkdown = `[![Vexline EU CRA Readiness](${appOrigin}${badgePath})](${reportFullUrl})`;
 
   return (
     <div className="space-y-6">
@@ -703,6 +708,41 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                   <span className="text-slate-200">{item.label}</span>
                 </div>
               ))}
+            </div>
+
+            {/* Embeddable README Badge */}
+            <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-slate-100">
+                    Embed live EU CRA badge in your README
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Shows your live reachable alerts and false-alarm cut — links straight back to
+                    this report.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={badgePath}
+                    alt={`Vexline EU CRA Readiness badge for ${report.owner}/${report.repo}`}
+                    height={20}
+                    className="h-5 w-auto"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void copyText("readme-badge", "README badge Markdown", badgeMarkdown)}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
+                  >
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    <span>{copiedKey === "readme-badge" ? "Copied!" : "Copy Markdown"}</span>
+                  </button>
+                </div>
+              </div>
+              <pre className="mt-3 overflow-x-auto rounded-lg bg-[#090b10] p-3 font-mono text-xs text-slate-300">
+                {badgeMarkdown}
+              </pre>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
