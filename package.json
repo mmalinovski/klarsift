@@ -12,7 +12,8 @@
     "dev:web": "npm run dev --workspace=@vexline/web",
     "build": "npm run build --workspace=@vexline/shared && npm run build --workspace=vexline && npm run build --workspace=@vexline/worker && npm run build --workspace=@vexline/web",
     "typecheck": "npm run typecheck --workspace=@vexline/shared && npm run typecheck --workspace=vexline && npm run typecheck --workspace=@vexline/worker && npm run typecheck --workspace=@vexline/web",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "metrics": "node scripts/launch-metrics.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3"
