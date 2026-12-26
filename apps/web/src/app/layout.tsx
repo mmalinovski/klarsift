@@ -53,36 +53,51 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <footer className="border-t border-slate-800/70 py-8 text-xs text-slate-500">
-            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
-              <p className="max-w-xl leading-relaxed">
-                <strong className="font-medium text-slate-300">Vexline</strong> — Open-source EU
-                Cyber Resilience Act toolkit for JavaScript &amp; TypeScript teams (BSI TR-03183-2
-                SBOM + OpenVEX v0.2.0).
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                <Link href="/benchmark" className="hover:text-sky-400 hover:underline">
-                  Benchmark
-                </Link>
-                <Link href="/scope" className="hover:text-sky-400 hover:underline">
-                  Scope Checker
-                </Link>
-                <Link href="/cli" className="hover:text-sky-400 hover:underline">
-                  CLI &amp; Action
-                </Link>
-                <a
-                  href="https://github.com/mmalinovski/vexline"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-sky-400 hover:underline"
-                >
-                  GitHub
-                </a>
-                <a
-                  href="/.well-known/security.txt"
-                  className="hover:text-sky-400 hover:underline"
-                >
-                  security.txt
-                </a>
+            <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 sm:px-6">
+              <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
+                <p className="max-w-xl leading-relaxed">
+                  <strong className="font-medium text-slate-300">Vexline</strong> — Open-source EU
+                  Cyber Resilience Act toolkit for JavaScript &amp; TypeScript teams (BSI TR-03183-2
+                  SBOM + OpenVEX v0.2.0).
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                  <Link href="/benchmark" className="hover:text-sky-400 hover:underline">
+                    Benchmark
+                  </Link>
+                  <Link href="/scope" className="hover:text-sky-400 hover:underline">
+                    Scope Checker
+                  </Link>
+                  <Link href="/cli" className="hover:text-sky-400 hover:underline">
+                    CLI &amp; Action
+                  </Link>
+                  <a
+                    href="https://github.com/mmalinovski/vexline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-sky-400 hover:underline"
+                  >
+                    GitHub
+                  </a>
+                  <a
+                    href="/.well-known/security.txt"
+                    className="hover:text-sky-400 hover:underline"
+                  >
+                    security.txt
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-800/60 pt-4 text-[11px] text-slate-500 sm:flex-row">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                  <Link href="/privacy" className="hover:text-sky-400 hover:underline">
+                    Privacy &amp; Cookie Policy
+                  </Link>
+                  <Link href="/terms" className="hover:text-sky-400 hover:underline">
+                    Terms of Use
+                  </Link>
+                  <span className="text-emerald-400/90">Zero tracking cookies</span>
+                </div>
+                <p>Copyright © 2026 Vexline · Apache-2.0 Open Source</p>
               </div>
             </div>
           </footer>

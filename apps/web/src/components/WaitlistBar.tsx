@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldAlert } from "lucide-react";
 import { humanizeError } from "@/lib/errors";
 import { Spinner } from "./Spinner";
@@ -174,6 +175,15 @@ export function WaitlistBar({
         <p id={errorId} role="alert" className="mt-2.5 flex items-center gap-1.5 text-xs text-rose-400">
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
+        </p>
+      )}
+      {status !== "done" && (
+        <p className="mt-3 text-[11px] text-slate-500">
+          Used only for Cloud Beta invites — zero spam, zero tracking cookies, delete anytime.{" "}
+          <Link href="/privacy" className="text-sky-400 hover:underline">
+            Privacy Policy
+          </Link>
+          .
         </p>
       )}
     </section>
