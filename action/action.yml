@@ -26,9 +26,9 @@ inputs:
     required: false
     default: "true"
   cli-version:
-    description: "Pinned vexline npm version to run (defaults to 0.1.2)"
+    description: "Pinned vexline npm version to run (defaults to 0.2.0)"
     required: false
-    default: "0.1.2"
+    default: "0.2.0"
   use-local:
     description: "Build and run CLI from this action repository instead of npm (used for self-CI)"
     required: false
