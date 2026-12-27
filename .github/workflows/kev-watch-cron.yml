@@ -9,10 +9,15 @@ on:
 jobs:
   kev-watch:
     runs-on: ubuntu-latest
-    if: ${{ secrets.VEXLINE_CRON_SECRET != '' }}
     steps:
       - name: Trigger Vexline Zero-Clone KEV Watch Sweep
+        env:
+          VEXLINE_CRON_SECRET: ${{ secrets.VEXLINE_CRON_SECRET }}
         run: |
+          if [ -z "$VEXLINE_CRON_SECRET" ]; then
+            echo "VEXLINE_CRON_SECRET not set yet — skipping scheduled sweep."
+            exit 0
+          fi
           curl -fsSL -X POST \
-            -H "x-vexline-cron-secret: ${{ secrets.VEXLINE_CRON_SECRET }}" \
+            -H "x-vexline-cron-secret: $VEXLINE_CRON_SECRET" \
             "https://vexline-production.up.railway.app/api/internal/cron/kev-watch"
