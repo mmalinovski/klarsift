@@ -9,6 +9,12 @@ import {
   PYTHON_RUNTIME_FRAMEWORKS,
   scanPythonCodebase,
 } from "./python-reachability.js";
+import {
+  findGoModuleImportLoc,
+  normalizeRustCrate,
+  scanGoCodebase,
+  scanRustCodebase,
+} from "./go-rust-reachability.js";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -119,6 +125,8 @@ export function inspectCraHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "poetry.lock"))) lockfileType = "poetry.lock";
   else if (fs.existsSync(path.join(repoDir, "Pipfile.lock"))) lockfileType = "Pipfile.lock";
   else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
+  else if (fs.existsSync(path.join(repoDir, "go.sum"))) lockfileType = "go.sum";
+  else if (fs.existsSync(path.join(repoDir, "Cargo.lock"))) lockfileType = "Cargo.lock";
   const hasLockfile = Boolean(lockfileType);
 
   const score =
@@ -297,14 +305,21 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     visit(sf);
   }
 
-  // 2b. Zero-install Python source & manifest reachability (for Python & hybrid repos)
+  // 2b. Zero-install Python, Go & Rust reachability scans (for single-language & hybrid repos)
   const pyScan = scanPythonCodebase(repoDir);
-  dynamicImportExpressions += pyScan.dynamicImportExpressions;
+  const goScan = scanGoCodebase(repoDir);
+  const rustScan = scanRustCodebase(repoDir);
+  dynamicImportExpressions +=
+    pyScan.dynamicImportExpressions +
+    goScan.dynamicImportExpressions +
+    rustScan.dynamicImportExpressions;
 
   // 3. Propagate reachability forward across CycloneDX dependency graph ONLY from runtime roots
   const components = bom.components || [];
   const nameToRefs = new Map<string, string[]>();
   const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
+  const goComponents: Array<{ ref: string; compName: string }> = [];
+  const rustCrateToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
 
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
@@ -324,6 +339,20 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
         modList.push({ ref, compName: name });
         pyModuleToRefs.set(mod, modList);
       }
+    } else if (c.purl?.startsWith("pkg:golang/")) {
+      goComponents.push({ ref, compName: name });
+      if (goScan.testOnlyModules.has(name)) {
+        devDeps.add(name);
+      } else if (goScan.directModules.has(name)) {
+        prodDeps.add(name);
+      }
+    } else if (c.purl?.startsWith("pkg:cargo/")) {
+      const normCrate = normalizeRustCrate(name);
+      if (rustScan.prodCrates.has(normCrate)) prodDeps.add(name);
+      if (rustScan.devCrates.has(normCrate) && !rustScan.prodCrates.has(normCrate)) devDeps.add(name);
+      const rList = rustCrateToRefs.get(normCrate) || [];
+      rList.push({ ref, compName: name });
+      rustCrateToRefs.set(normCrate, rList);
     }
   }
 
@@ -388,6 +417,31 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     }
   }
 
+  // Seed reachable roots from Go non-test imports
+  for (const { ref, compName } of goComponents) {
+    const loc = findGoModuleImportLoc(compName, goScan.runtimeImportPaths);
+    if (loc) {
+      pushUnique(runtimeImports, compName, loc);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Go import at ${loc}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+
+  // Seed reachable roots from Rust non-test crate usages
+  for (const [normCrate, locs] of rustScan.runtimeCrates.entries()) {
+    for (const { ref, compName } of rustCrateToRefs.get(normCrate) || []) {
+      pushUnique(runtimeImports, compName, locs[0]);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Rust crate usage at ${locs[0]}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+
   while (queue.length > 0) {
     const current = queue.shift()!;
     for (const childRef of depGraph.get(current.ref) || []) {
@@ -400,7 +454,11 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
   }
 
   return {
-    sourceFilesParsed: sourceFiles.length + pyScan.sourceFilesParsed,
+    sourceFilesParsed:
+      sourceFiles.length +
+      pyScan.sourceFilesParsed +
+      goScan.sourceFilesParsed +
+      rustScan.sourceFilesParsed,
     dynamicImportExpressions,
     prodDeps,
     devDeps,

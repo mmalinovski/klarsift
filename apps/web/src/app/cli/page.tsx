@@ -26,7 +26,7 @@ jobs:
           fail-on-kev: "true"
           upload-artifacts: "true"`;
 
-const CLI_USAGE = `# Scan any local JS/TS, Python, or hybrid folder (zero install needed)
+const CLI_USAGE = `# Scan any local JS/TS, Python, Go, Rust, or hybrid repo (zero install needed)
 npx vexline scan .
 
 # Fail CI if a reachable actively exploited bug (24h ENISA trigger) is found

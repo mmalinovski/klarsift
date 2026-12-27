@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  generateEnisaArticle14Pack,
   generateSecurityMd,
   generateSecurityTxt,
   type PackageFinding,
@@ -28,7 +29,7 @@ import { Spinner } from "./Spinner";
 import { useToast } from "./ToastProvider";
 import { WaitlistBar } from "./WaitlistBar";
 
-type TabId = "reachable" | "pruned" | "sbom" | "hygiene";
+type TabId = "reachable" | "pruned" | "sbom" | "hygiene" | "enisa";
 
 const SEVERITY_STYLE: Record<string, string> = {
   CRITICAL: "border-rose-500/40 bg-rose-500/15 text-rose-300",
@@ -127,6 +128,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
     () => generateSecurityTxt(report.owner, report.repo, report.scannedAt),
     [report.owner, report.repo, report.scannedAt]
   );
+  const enisaPack = useMemo(() => generateEnisaArticle14Pack(report), [report]);
 
   // Keyboard triage shortcuts (J / K to navigate findings)
   useEffect(() => {
@@ -161,6 +163,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
     { id: "pruned", label: "Filtered False Alarms", count: report.metrics.prunedVulnCount },
     { id: "sbom", label: "Software Inventory (SBOM)", count: report.metrics.totalComponents },
     { id: "hygiene", label: "Quick CRA Fixes" },
+    { id: "enisa", label: "24h ENISA Pack", count: report.metrics.reachableKevCount || undefined },
   ];
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
@@ -837,6 +840,112 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                   {securityTxt}
                 </pre>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 5: 24h ENISA Article 14 Filing Pack */}
+        <div
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-enisa`}
+          hidden={activeTab !== "enisa"}
+        >
+          <div className="space-y-5 pt-5">
+            <div
+              className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                enisaPack.hasActiveKevTrigger
+                  ? "border-rose-500/45 bg-rose-950/30"
+                  : "border-emerald-500/30 bg-emerald-950/10"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {enisaPack.hasActiveKevTrigger ? (
+                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" aria-hidden="true" />
+                )}
+                <div className="text-xs leading-relaxed">
+                  <p className="text-sm font-semibold text-slate-100">
+                    {enisaPack.hasActiveKevTrigger
+                      ? `Urgent: ${report.metrics.reachableKevCount} reachable CISA KEV trigger(s) — 24h ENISA clock applies`
+                      : "All clear right now — copy-ready ENISA Article 14 pack pre-filled for drills & audits"}
+                  </p>
+                  <p className="mt-0.5 text-slate-400">
+                    ENISA’s Single Reporting Platform (
+                    <code className="font-mono text-slate-300">portal.cra-srp.enisa.europa.eu</code>
+                    ) currently requires manual web form entry. Copy each stage directly from below
+                    or download the full Markdown dossier.
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={`${apiBase}?format=enisa-pack`}
+                onClick={() => announceDownload("enisa-article14-pack.md")}
+                className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download Full Pack</span>
+              </a>
+            </div>
+
+            <div className="space-y-4">
+              {[
+                {
+                  key: "enisa-24h",
+                  badge: "24 Hours",
+                  badgeClass: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+                  title: "Stage 1: Early Warning (Article 14(2)(a))",
+                  desc: "Submit within 24 hours of awareness when an actively exploited bug affects your product.",
+                  content: enisaPack.stage24hEarlyWarning,
+                },
+                {
+                  key: "enisa-72h",
+                  badge: "72 Hours",
+                  badgeClass: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+                  title: "Stage 2: Vulnerability Notification (Article 14(2)(b))",
+                  desc: "Follow-up with severity, OpenVEX reachability summary, and attached SBOM.",
+                  content: enisaPack.stage72hNotification,
+                },
+                {
+                  key: "enisa-14d",
+                  badge: "14 Days",
+                  badgeClass: "border-sky-500/40 bg-sky-500/10 text-sky-300",
+                  title: "Stage 3: Final Report (Article 14(2)(c))",
+                  desc: "Submit within 14 days after a patch or mitigation is published to users.",
+                  content: enisaPack.stage14dFinalReport,
+                },
+              ].map((stage) => (
+                <div
+                  key={stage.key}
+                  className="min-w-0 rounded-xl border border-slate-800 bg-[#10131b] p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${stage.badgeClass}`}
+                        >
+                          {stage.badge}
+                        </span>
+                        <h3 className="text-sm font-semibold text-slate-100">{stage.title}</h3>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-400">{stage.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void copyText(stage.key, stage.title, stage.content)}
+                      className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                      <span>{copiedKey === stage.key ? "Copied!" : "Copy Stage"}</span>
+                    </button>
+                  </div>
+                  <pre className="mt-3 max-h-60 overflow-auto rounded-lg bg-[#090b10] p-3 font-mono text-xs leading-relaxed text-slate-300">
+                    {stage.content}
+                  </pre>
+                </div>
+              ))}
             </div>
           </div>
         </div>

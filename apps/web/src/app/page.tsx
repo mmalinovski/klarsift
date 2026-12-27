@@ -18,15 +18,12 @@ export default function HomePage() {
         </h1>
 
         <p className="mt-4 max-w-2xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
-          Paste any public <strong className="text-slate-200">JS, TS, or Python</strong> GitHub
-          repo. In ~15 seconds, Vexline checks your real source code to filter out ~85% of
-          false-alarm <code className="font-mono text-slate-200">npm</code> &amp;{" "}
-          <code className="font-mono text-slate-200">PyPI</code> alerts, builds your EU-ready
-          software inventory (<strong className="text-slate-200">BSI SBOM</strong> +{" "}
-          <strong className="text-slate-200">OpenVEX</strong>), and catches{" "}
-          <strong className="text-slate-200">24-hour ENISA</strong> exploit triggers — with no
-          login, no <code className="font-mono text-slate-200">npm install</code>, and no{" "}
-          <code className="font-mono text-slate-200">pip install</code>.
+          Paste any public <strong className="text-slate-200">JS/TS, Python, Go, or Rust</strong>{" "}
+          GitHub repo. In ~15 seconds, Vexline traces your real imports to cut false-alarm alerts,
+          builds your EU-ready software inventory (<strong className="text-slate-200">BSI SBOM</strong>{" "}
+          + <strong className="text-slate-200">OpenVEX</strong>), drafts your{" "}
+          <strong className="text-slate-200">24h ENISA Article 14 pack</strong>, and flags active
+          exploits — with zero install and zero login.
         </p>
 
         <div className="mt-8 flex w-full justify-center">
@@ -140,7 +137,7 @@ export default function HomePage() {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            Supports npm, pnpm, Yarn, pip, Poetry &amp; uv (including hybrid repos)
+            Supports JS/TS, Python, Go &amp; Rust (including hybrid monorepos)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />

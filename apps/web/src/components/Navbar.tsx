@@ -7,10 +7,11 @@ import { Menu, ShieldCheck, X } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Repo Scanner", desc: "Scan any public JS/TS repo in 15s" },
-  { href: "/benchmark", label: "Benchmark", desc: "Live CRA scores across 100 repos" },
+  { href: "/", label: "Repo Scanner", desc: "Scan JS/TS, Python, Go & Rust in 15s" },
+  { href: "/benchmark", label: "Benchmark", desc: "Live CRA scores across 100+ repos" },
   { href: "/scope", label: "Scope Checker", desc: "Does EU CRA apply to your app?" },
   { href: "/cli", label: "CLI & Action", desc: "Run locally or in GitHub Actions" },
+  { href: "/pricing", label: "Pricing", desc: "Free OSS + Cloud Release Vault" },
 ];
 
 export function Navbar() {

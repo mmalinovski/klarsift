@@ -4,13 +4,14 @@
 [![EU CRA](https://img.shields.io/badge/EU%20CRA-Regulation%202024%2F2847-0284c7.svg)](https://vexline-production.up.railway.app/scope)
 [![Vexline EU CRA Readiness](https://vexline-production.up.railway.app/api/badge/mmalinovski/vexline)](https://vexline-production.up.railway.app/report/mmalinovski/vexline)
 
-**Zero-install EU Cyber Resilience Act (CRA) reachability scanner, BSI TR-03183-2 CycloneDX 1.7 SBOM generator, OpenVEX v0.2.0 drafter, and 24-hour ENISA KEV detector for JavaScript & TypeScript software.**
+**Zero-install EU Cyber Resilience Act (CRA) reachability scanner, BSI TR-03183-2 CycloneDX 1.7 SBOM generator, OpenVEX v0.2.0 drafter, and 24-hour ENISA Article 14 filing pack for JavaScript/TypeScript, Python, Go & Rust software.**
 
-> **Docker Hardened Images & Chainguard clean your Linux base OS. Vexline handles your app code** — pruning false-alarm `npm` CVEs directly from your TypeScript/JavaScript imports without running `npm install`, exporting EU-ready compliance artifacts in ~15 seconds.
+> **Docker Hardened Images & Chainguard clean your Linux base OS. Vexline handles your app code** — pruning false-alarm CVEs directly from your JS/TS, Python, Go, and Rust imports without running `npm install`, `pip`, `go build`, or `cargo`, exporting EU-ready compliance artifacts in ~15 seconds.
 
 - **Instant Public Repo Scanner (no signup):** https://vexline-production.up.railway.app
 - **Live 100-Repo Self-Hosted CRA Benchmark:** https://vexline-production.up.railway.app/benchmark
 - **60-Second EU CRA Scope Checker:** https://vexline-production.up.railway.app/scope
+- **Cloud Beta Pricing (Private Repos & 10-Year Archives):** https://vexline-production.up.railway.app/pricing
 
 ---
 
@@ -41,7 +42,7 @@ We scanned **100 popular self-hosted & open-core JS/TS repositories** ahead of t
 
 ## 5-Line GitHub Action (Self-Contained)
 
-Drop Vexline into any JS/TS repo to generate `sbom.cdx.json`, `vex.openvex.json`, and `annex-vii-draft.md` on every PR/release, post a Markdown table to your GitHub Step Summary, and fail CI if a reachable actively exploited bug (CISA KEV / 24h ENISA trigger) appears:
+Drop Vexline into any JS/TS, Python, Go, or Rust repo (including hybrid monorepos) to generate `sbom.cdx.json`, `vex.openvex.json`, and `annex-vii-draft.md` on every PR/release, post a Markdown table to your GitHub Step Summary, and fail CI if a reachable actively exploited bug (CISA KEV / 24h ENISA trigger) appears:
 
 ```yaml
 name: EU CRA Readiness & OpenVEX
@@ -64,7 +65,7 @@ jobs:
 ## CLI Usage
 
 ```bash
-# Scan any local JS/TS repository (zero npm install required)
+# Scan any local JS/TS, Python, Go, or Rust repository (zero install required)
 npx vexline scan .
 
 # Fail CI on reachable 24-hour ENISA KEV triggers and save all compliance files
@@ -89,11 +90,11 @@ Add a live EU CRA badge for any scanned public GitHub repo:
 
 ## How It Works (Zero Untrusted Code Execution)
 
-1. **Read-only shallow snapshot** (`git clone --depth 1 --filter=blob:limit=1m`) — never runs `npm install` or lifecycle hooks.
-2. **BSI TR-03183-2 SBOM generation** via `@cyclonedx/cdxgen` (CycloneDX 1.7, SHA-512 hashes, `purl`, licenses) strictly separated from live vulnerability state.
-3. **TypeScript Compiler API AST reachability** (`ts.createSourceFile`, ~300ms on 1,200+ files) + CycloneDX dependency-graph BFS propagation to separate `devDependencies`, erased `import type`, and unreachable transitive chains from actual runtime call sites.
-4. **OSV.dev + CISA KEV correlation** — resolves `GHSA` aliases to CVE IDs and flags reachable actively exploited vulnerabilities that trigger EU CRA Article 14 24-hour ENISA reporting clocks.
-5. **Honest dynamic-import disclosure** — explicitly counts and surfaces dynamic `import()` / `require()` expressions instead of pretending static analysis has zero false negatives.
+1. **Read-only shallow snapshot** (`git clone --depth 1 --filter=blob:limit=1m`) — never runs `npm install`, `pip install`, `go build`, or `cargo`.
+2. **BSI TR-03183-2 SBOM generation** via `@cyclonedx/cdxgen` (CycloneDX 1.7, SHA-512 hashes, `purl`, licenses) across `npm`, `PyPI`, `Go`, and `Cargo` ecosystems, strictly separated from live vulnerability state.
+3. **Multi-language AST & static import reachability** — TypeScript Compiler API (`ts.createSourceFile`), Python import/stdlib parser, Go `import` / `go.mod` parser, and Rust `use` / `extern crate` / `Cargo.lock` parser + CycloneDX dependency-graph BFS propagation to separate dev/test-only and unreachable transitive chains from actual runtime call sites.
+4. **OSV.dev + CISA KEV correlation & 24h ENISA Article 14 Pack** — resolves `GHSA` aliases to CVE IDs, flags reachable actively exploited vulnerabilities that trigger EU CRA Article 14 24-hour ENISA reporting clocks, and pre-fills the 3-stage ENISA filing dossier (24h Early Warning, 72h Notification, 14-Day Final Report).
+5. **Honest dynamic-import disclosure** — explicitly counts and surfaces dynamic `import()` / `require()` / `importlib` expressions instead of pretending static analysis has zero false negatives.
 
 ---
 

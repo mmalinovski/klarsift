@@ -1,14 +1,15 @@
 # vexline
 
-Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for JavaScript & TypeScript repositories.
+Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for **JavaScript/TypeScript, Python, Go, and Rust** repositories (including hybrid monorepos).
 
 - **Web Scanner & 100-Repo Live Benchmark:** https://vexline-production.up.railway.app
+- **Cloud Beta Pricing:** https://vexline-production.up.railway.app/pricing
 - **Source & GitHub Action:** https://github.com/mmalinovski/vexline
 
 ## Quickstart
 
 ```bash
-# Scan the current JS/TS repo (zero npm install required)
+# Scan the current JS/TS, Python, Go, or Rust repo (zero install required)
 npx vexline scan .
 
 # Fail CI if a reachable CISA KEV (24h ENISA Article 14 trigger) is detected

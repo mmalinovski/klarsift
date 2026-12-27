@@ -57,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
                 <p className="max-w-xl leading-relaxed">
                   <strong className="font-medium text-slate-300">Vexline</strong> — Open-source EU
-                  Cyber Resilience Act toolkit for JavaScript, TypeScript &amp; Python teams (BSI
+                  Cyber Resilience Act toolkit for JS/TS, Python, Go &amp; Rust teams (BSI
                   TR-03183-2 SBOM + OpenVEX v0.2.0).
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
@@ -69,6 +69,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   </Link>
                   <Link href="/cli" className="hover:text-sky-400 hover:underline">
                     CLI &amp; Action
+                  </Link>
+                  <Link href="/pricing" className="hover:text-sky-400 hover:underline">
+                    Pricing
                   </Link>
                   <a
                     href="https://github.com/mmalinovski/vexline"

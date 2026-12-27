@@ -236,3 +236,121 @@ test("Python reachability handles PyPI aliases, TYPE_CHECKING, dev groups, dynam
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("Go reachability separates direct runtime imports from test files and unused modules", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-go-test-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "go.mod"),
+      [
+        "module example.com/demo",
+        "",
+        "go 1.22",
+        "",
+        "require (",
+        "\tgithub.com/gin-gonic/gin v1.10.0",
+        "\tgithub.com/stretchr/testify v1.9.0",
+        "\tgolang.org/x/crypto v0.28.0 // indirect",
+        ")",
+      ].join("\n")
+    );
+    fs.writeFileSync(path.join(tmpDir, "go.sum"), "");
+    fs.writeFileSync(
+      path.join(tmpDir, "main.go"),
+      [
+        "package main",
+        `import (`,
+        `  "net/http"`,
+        `  "github.com/gin-gonic/gin"`,
+        `)`,
+        "func main() { _ = gin.Default(); _ = http.StatusOK }",
+      ].join("\n")
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, "main_test.go"),
+      `package main\nimport "github.com/stretchr/testify/assert"\nfunc TestX() { _ = assert.Equal }\n`
+    );
+
+    const res = await scanLocalDirectory(tmpDir, { offline: true });
+    assert.equal(res.report.metrics.sourceFilesParsed, 1, "Should parse main.go and skip main_test.go");
+    assert.equal(res.report.hygiene.lockfileType, "go.sum");
+
+    const byName = new Map(res.report.components.map((c) => [c.name, c]));
+    assert.equal(byName.get("github.com/gin-gonic/gin")?.scope, "reachable");
+    assert.equal(byName.get("github.com/stretchr/testify")?.scope, "dev_only");
+    assert.equal(byName.get("golang.org/x/crypto")?.scope, "unreachable");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Rust reachability handles Cargo.toml dev-deps, hyphen/underscore crate names, and #[cfg(test)] blocks", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-rs-test-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "Cargo.toml"),
+      [
+        `[package]`,
+        `name = "demo"`,
+        `version = "0.1.0"`,
+        ``,
+        `[dependencies]`,
+        `serde_json = "1.0.128"`,
+        `reqwest = "0.12.7"`,
+        ``,
+        `[dev-dependencies]`,
+        `criterion = "0.5.1"`,
+      ].join("\n")
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, "Cargo.lock"),
+      [
+        `version = 3`,
+        ``,
+        `[[package]]`,
+        `name = "demo"`,
+        `version = "0.1.0"`,
+        `dependencies = ["serde_json", "reqwest", "criterion"]`,
+        ``,
+        `[[package]]`,
+        `name = "serde_json"`,
+        `version = "1.0.128"`,
+        `source = "registry+https://github.com/rust-lang/crates.io-index"`,
+        ``,
+        `[[package]]`,
+        `name = "reqwest"`,
+        `version = "0.12.7"`,
+        `source = "registry+https://github.com/rust-lang/crates.io-index"`,
+        ``,
+        `[[package]]`,
+        `name = "criterion"`,
+        `version = "0.5.1"`,
+        `source = "registry+https://github.com/rust-lang/crates.io-index"`,
+      ].join("\n")
+    );
+    fs.mkdirSync(path.join(tmpDir, "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "main.rs"),
+      [
+        `use serde_json::json;`,
+        `fn main() { let _ = json!({"ok": true}); }`,
+        `#[cfg(test)]`,
+        `mod tests {`,
+        `  use reqwest::Client;`,
+        `  fn t() { let _ = Client::new(); }`,
+        `}`,
+      ].join("\n")
+    );
+
+    const res = await scanLocalDirectory(tmpDir, { offline: true });
+    assert.equal(res.report.metrics.sourceFilesParsed, 1);
+    assert.equal(res.report.hygiene.lockfileType, "Cargo.lock");
+
+    const byName = new Map(res.report.components.map((c) => [c.name, c]));
+    assert.equal(byName.get("serde_json")?.scope, "reachable");
+    assert.equal(byName.get("criterion")?.scope, "dev_only");
+    assert.equal(byName.get("reqwest")?.scope, "unreachable", "Crate used only inside #[cfg(test)] must be unreachable");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

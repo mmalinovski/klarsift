@@ -13,6 +13,12 @@ import {
   scanPythonCodebase,
 } from "./python-reachability.js";
 import {
+  findGoModuleImportLoc,
+  normalizeRustCrate,
+  scanGoCodebase,
+  scanRustCodebase,
+} from "./go-rust-reachability.js";
+import {
   generateAnnexViiDraft,
   type BsiSbomCheck,
   type CraHygiene,
@@ -152,6 +158,8 @@ function inspectHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "poetry.lock"))) lockfileType = "poetry.lock";
   else if (fs.existsSync(path.join(repoDir, "Pipfile.lock"))) lockfileType = "Pipfile.lock";
   else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
+  else if (fs.existsSync(path.join(repoDir, "go.sum"))) lockfileType = "go.sum";
+  else if (fs.existsSync(path.join(repoDir, "Cargo.lock"))) lockfileType = "Cargo.lock";
 
   const hasLockfile = Boolean(lockfileType);
   const score = (hasSecurityMd ? 30 : 0) + (hasSecurityTxt ? 20 : 0) + (hasDependabotOrRenovate ? 20 : 0) + (hasLicense ? 15 : 0) + (hasLockfile ? 15 : 0);
@@ -184,11 +192,13 @@ export async function scanLocalDirectory(
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-cli-"));
 
-  // Auto-detect JS/TS and/or Python ecosystems (supports hybrid repos in one pass)
+  // Auto-detect JS/TS, Python, Go, and/or Rust ecosystems (supports hybrid repos in one pass)
   let hasJs = false;
   let hasPython = false;
+  let hasGo = false;
+  let hasRust = false;
   const detectEco = (dir: string, depth: number) => {
-    if (depth > 2 || (hasJs && hasPython)) return;
+    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust)) return;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -198,20 +208,24 @@ export async function scanLocalDirectory(
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && entry.name !== ".venv" && entry.name !== "venv" && entry.name !== "__pycache__") {
+        if (!SKIP_DIRS.has(entry.name) && entry.name !== ".venv" && entry.name !== "venv" && entry.name !== "__pycache__" && entry.name !== "vendor" && entry.name !== "target") {
           detectEco(path.join(dir, entry.name), depth + 1);
         }
       } else if (entry.isFile()) {
         const n = entry.name.toLowerCase();
         if (n === "package.json" || n === "pnpm-lock.yaml" || n === "package-lock.json" || n === "yarn.lock" || n === "bun.lock") hasJs = true;
         if (n === "pyproject.toml" || n === "poetry.lock" || n === "uv.lock" || n === "pipfile.lock" || n === "setup.py" || /^requirements.*\.txt$/.test(n)) hasPython = true;
+        if (n === "go.mod" || n === "go.sum") hasGo = true;
+        if (n === "cargo.toml" || n === "cargo.lock") hasRust = true;
       }
     }
   };
   detectEco(repoDir, 0);
-  const ecosystems: Array<"javascript" | "python"> = [];
+  const ecosystems: Array<"javascript" | "python" | "go" | "rust"> = [];
   if (hasJs) ecosystems.push("javascript");
   if (hasPython) ecosystems.push("python");
+  if (hasGo) ecosystems.push("go");
+  if (hasRust) ecosystems.push("rust");
   if (ecosystems.length === 0) ecosystems.push("javascript");
 
   let bom: RawCdxBom;
@@ -237,7 +251,7 @@ export async function scanLocalDirectory(
     }
     sbomMs = Math.round(performance.now() - tSbom0);
     if (generated.length === 0) {
-      throw new Error("Could not generate SBOM (expected JS/TS or Python dependency manifest).");
+      throw new Error("Could not generate SBOM (expected JS/TS, Python, Go, or Rust dependency manifest).");
     }
     if (generated.length === 1) {
       bom = generated[0];
@@ -392,12 +406,19 @@ export async function scanLocalDirectory(
     visit(sf);
   }
 
-  // Python zero-install reachability scan (Python & hybrid repos)
+  // Python, Go & Rust zero-install reachability scans (single-language & hybrid repos)
   const pyScan = scanPythonCodebase(repoDir);
-  dynamicImportExpressions += pyScan.dynamicImportExpressions;
+  const goScan = scanGoCodebase(repoDir);
+  const rustScan = scanRustCodebase(repoDir);
+  dynamicImportExpressions +=
+    pyScan.dynamicImportExpressions +
+    goScan.dynamicImportExpressions +
+    rustScan.dynamicImportExpressions;
 
   const nameToRefs = new Map<string, string[]>();
   const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
+  const goComponents: Array<{ ref: string; compName: string }> = [];
+  const rustCrateToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
     if (!ref) continue;
@@ -415,6 +436,20 @@ export async function scanLocalDirectory(
         modList.push({ ref, compName: n });
         pyModuleToRefs.set(mod, modList);
       }
+    } else if (c.purl?.startsWith("pkg:golang/")) {
+      goComponents.push({ ref, compName: n });
+      if (goScan.testOnlyModules.has(n)) {
+        devDeps.add(n);
+      } else if (goScan.directModules.has(n)) {
+        prodDeps.add(n);
+      }
+    } else if (c.purl?.startsWith("pkg:cargo/")) {
+      const normCrate = normalizeRustCrate(n);
+      if (rustScan.prodCrates.has(normCrate)) prodDeps.add(n);
+      if (rustScan.devCrates.has(normCrate) && !rustScan.prodCrates.has(normCrate)) devDeps.add(n);
+      const rList = rustCrateToRefs.get(normCrate) || [];
+      rList.push({ ref, compName: n });
+      rustCrateToRefs.set(normCrate, rList);
     }
   }
 
@@ -465,6 +500,27 @@ export async function scanLocalDirectory(
       if (!reachableRefs.has(ref)) {
         reachableRefs.add(ref);
         reachableReason.set(ref, `Production Python runtime framework (${compName})`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+  for (const { ref, compName } of goComponents) {
+    const loc = findGoModuleImportLoc(compName, goScan.runtimeImportPaths);
+    if (loc) {
+      pushUnique(runtimeImports, compName, loc);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Go import at ${loc}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+  for (const [normCrate, locs] of rustScan.runtimeCrates.entries()) {
+    for (const { ref, compName } of rustCrateToRefs.get(normCrate) || []) {
+      pushUnique(runtimeImports, compName, locs[0]);
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Rust crate usage at ${locs[0]}`);
         queue.push({ ref, root: compName });
       }
     }
@@ -695,7 +751,11 @@ export async function scanLocalDirectory(
     scannedAt: new Date().toISOString(),
     durationMs: { clone: 0, sbom: sbomMs, ast: astMs, osv: osvMs, total: Math.round(performance.now() - tTotal0) },
     metrics: {
-      sourceFilesParsed: sourceFiles.length + pyScan.sourceFilesParsed,
+      sourceFilesParsed:
+        sourceFiles.length +
+        pyScan.sourceFilesParsed +
+        goScan.sourceFilesParsed +
+        rustScan.sourceFilesParsed,
       totalComponents: components.length,
       reachableComponents,
       prunedComponents: Math.max(0, components.length - reachableComponents),

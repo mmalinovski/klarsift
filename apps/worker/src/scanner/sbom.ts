@@ -36,10 +36,12 @@ export interface RawCdxBom {
   [key: string]: unknown;
 }
 
+export type SupportedEcosystem = "javascript" | "python" | "go" | "rust";
+
 export interface SbomGenerationResult {
   bom: RawCdxBom;
   bsiCheck: BsiSbomCheck;
-  ecosystems: Array<"javascript" | "python">;
+  ecosystems: SupportedEcosystem[];
   durationMs: number;
 }
 
@@ -49,17 +51,21 @@ const DETECT_SKIP_DIRS = new Set([
   ".venv",
   "venv",
   "__pycache__",
+  "vendor",
+  "target",
   "dist",
   "build",
   ".next",
 ]);
 
-export function detectRepoEcosystems(repoDir: string): Array<"javascript" | "python"> {
+export function detectRepoEcosystems(repoDir: string): SupportedEcosystem[] {
   let hasJs = false;
   let hasPython = false;
+  let hasGo = false;
+  let hasRust = false;
 
   const scanDir = (dir: string, depth: number) => {
-    if (depth > 2 || (hasJs && hasPython)) return;
+    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust)) return;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -94,15 +100,23 @@ export function detectRepoEcosystems(repoDir: string): Array<"javascript" | "pyt
         ) {
           hasPython = true;
         }
+        if (n === "go.mod" || n === "go.sum") {
+          hasGo = true;
+        }
+        if (n === "cargo.toml" || n === "cargo.lock") {
+          hasRust = true;
+        }
       }
     }
   };
 
   scanDir(repoDir, 0);
 
-  const ecosystems: Array<"javascript" | "python"> = [];
+  const ecosystems: SupportedEcosystem[] = [];
   if (hasJs) ecosystems.push("javascript");
   if (hasPython) ecosystems.push("python");
+  if (hasGo) ecosystems.push("go");
+  if (hasRust) ecosystems.push("rust");
   if (ecosystems.length === 0) ecosystems.push("javascript");
   return ecosystems;
 }
@@ -123,7 +137,7 @@ function resolveCdxgenBin(): string {
 
 async function runSingleCdxgen(
   cdxgenBin: string,
-  ecosystem: "javascript" | "python",
+  ecosystem: SupportedEcosystem,
   repoDir: string,
   workDir: string
 ): Promise<RawCdxBom | null> {
@@ -199,7 +213,7 @@ export async function generateBsiSbom(repoDir: string, workDir: string): Promise
 
   if (generated.length === 0) {
     throw new Error(
-      "Could not generate an SBOM (is this a JS/TS or Python repository with a package.json, pyproject.toml, or requirements.txt?)"
+      "Could not generate an SBOM (expected a JS/TS, Python, Go, or Rust manifest like package.json, pyproject.toml, go.mod, or Cargo.toml)."
     );
   }
 

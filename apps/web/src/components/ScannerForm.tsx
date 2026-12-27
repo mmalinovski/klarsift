@@ -9,8 +9,8 @@ import { useToast } from "./ToastProvider";
 
 const DEMO_REPOS = [
   { slug: "umami-software/umami", label: "umami-software/umami", note: "TS · 86% cut" },
-  { slug: "directus/directus", label: "directus/directus", note: "TS Monorepo" },
   { slug: "fastapi/fastapi", label: "fastapi/fastapi", note: "Python" },
+  { slug: "pocketbase/pocketbase", label: "pocketbase/pocketbase", note: "Go" },
 ];
 
 const SCAN_STEPS = [
@@ -216,8 +216,8 @@ export function ScannerForm({ initialRepo = "" }: { initialRepo?: string }) {
       </form>
 
       <p id={helpId} className="mt-2 text-xs text-slate-500">
-        Works on public JavaScript, TypeScript, Python, and hybrid repos (including monorepos). No
-        sign-up needed.
+        Works on public JavaScript, TypeScript, Python, Go, Rust, and hybrid repos (including
+        monorepos). No sign-up needed.
       </p>
 
       {error && (

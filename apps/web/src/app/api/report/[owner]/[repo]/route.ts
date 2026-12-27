@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   generateAnnexViiDraft,
+  generateEnisaArticle14Pack,
   generateSecurityMd,
   generateSecurityTxt,
   parseGitHubRepoInput,
@@ -57,6 +58,21 @@ export async function GET(
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
         "Content-Disposition": `attachment; filename="${safeOwner}-${safeRepo}-annex-vii-draft.md"`,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  if (format === "enisa-pack") {
+    const report = await getCachedReport(owner, repo, true);
+    if (!report) {
+      return NextResponse.json({ error: "Report not found. Run a scan first." }, { status: 404 });
+    }
+    const pack = generateEnisaArticle14Pack(report);
+    return new NextResponse(pack.fullMarkdown, {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${safeOwner}-${safeRepo}-enisa-article14-pack.md"`,
         "X-Content-Type-Options": "nosniff",
       },
     });

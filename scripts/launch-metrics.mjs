@@ -222,7 +222,14 @@ async function main() {
   console.log("--------------------------------------------------------");
   console.log(`  Waitlist Signups:        ${summary.waitlistUniqueEmails} unique (${summary.waitlistWorkEmails} work domains)`);
   if (Object.keys(leadsBySource).length > 0) {
-    console.log(`  Leads by Page:           ${Object.entries(leadsBySource).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+    console.log(`  Leads by Source:         ${Object.entries(leadsBySource).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+    const paidIntent =
+      (leadsBySource.pricing_starter || 0) +
+      (leadsBySource.pricing_growth || 0) +
+      (leadsBySource.pricing_enterprise || 0);
+    if (paidIntent > 0) {
+      console.log(`  Paid-Tier Intent Clicks: ${paidIntent} (starter=${leadsBySource.pricing_starter || 0}, growth=${leadsBySource.pricing_growth || 0}, ent=${leadsBySource.pricing_enterprise || 0})`);
+    }
   }
 
   if (summary.latestCommunityScans.length > 0) {
