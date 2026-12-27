@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: "/scope", label: "Scope Checker", desc: "Does EU CRA apply to your app?" },
   { href: "/cli", label: "CLI & Action", desc: "Run locally or in GitHub Actions" },
   { href: "/pricing", label: "Pricing", desc: "Free OSS + Cloud Release Vault" },
+  { href: "/cloud", label: "Cloud Vault", desc: "10-year release archive & 24h KEV watch" },
 ];
 
 export function Navbar() {

@@ -354,3 +354,34 @@ test("Rust reachability handles Cargo.toml dev-deps, hyphen/underscore crate nam
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test("CLI --redact-paths hashes confidential filenames in reports and Annex VII output", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-redact-test-"));
+  const outDir = path.join(tmpDir, "out");
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "package.json"),
+      JSON.stringify({ name: "secret-exchange", version: "1.0.0", dependencies: { zod: "^3.24.0" } })
+    );
+    fs.mkdirSync(path.join(tmpDir, "src", "secret-matching-engine"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "secret-matching-engine", "orderbook.ts"),
+      `import { z } from "zod";\nexport const Order = z.object({ id: z.string() });\n`
+    );
+
+    const cliBin = path.resolve(process.cwd(), "packages/cli/dist/cli.js");
+    execFileSync(process.execPath, [cliBin, "scan", tmpDir, "--offline", "--redact-paths", "--out", outDir], {
+      encoding: "utf8",
+    });
+
+    const reportText = fs.readFileSync(path.join(outDir, "cra-report.json"), "utf8");
+    const annexText = fs.readFileSync(path.join(outDir, "annex-vii-draft.md"), "utf8");
+    assert.ok(!reportText.includes("secret-matching-engine"), "Confidential folder name must be redacted");
+    assert.ok(!reportText.includes("orderbook.ts"), "Confidential filename must be redacted");
+    assert.ok(!annexText.includes("secret-matching-engine"), "Confidential path must not appear in Annex VII");
+    assert.ok(reportText.includes("redacted://confidential-repo"), "Local repo path must be redacted");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

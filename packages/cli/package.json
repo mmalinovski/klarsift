@@ -1,6 +1,6 @@
 {
   "name": "vexline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 CycloneDX 1.7 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS, Python, Go & Rust repositories",
   "type": "module",
   "license": "Apache-2.0",
