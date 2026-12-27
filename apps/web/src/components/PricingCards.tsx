@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, ShieldAlert, Sparkles } from "lucide-react";
 import { humanizeError } from "@/lib/errors";
 import { Spinner } from "./Spinner";
 import { useToast } from "./ToastProvider";
@@ -90,7 +90,33 @@ export function PricingCards() {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
+      {/* Zero-Source-Code Security Guarantee Banner */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-100">
+              Built for confidential repos — your source code never leaves your network
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+              Run our open-source CLI inside your own CI runner (GitHub Actions, GitLab CI,
+              Bitbucket, or on-prem Jenkins). No GitHub repo access tokens needed — only SBOM &amp;
+              reachability metadata syncs to your vault, with optional{" "}
+              <code className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] text-emerald-300">
+                --redact-paths
+              </code>{" "}
+              to hash internal filenames.
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 self-start rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300 sm:self-center">
+          0% Source Code Uploaded
+        </span>
+      </div>
+
       {/* 3 Core Pricing Tiers */}
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Free Tier */}
@@ -159,11 +185,11 @@ export function PricingCards() {
 
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-slate-300">
             {[
-              "Everything in Free, plus up to 5 private GitHub/GitLab repos",
-              "10-Year Immutable Release Vault (CRA Art. 13.13 archive)",
-              "Daily 24h ENISA KEV Watch across ALL older shipped versions",
-              "Instant Slack & email alerts when a new exploit hits an old tag",
-              "Pre-filled 24h / 72h / 14-day ENISA SRP incident packs",
+              "Zero-source-code CI sync for up to 5 private/confidential repos (GitHub, GitLab, Bitbucket, on-prem)",
+              "No repo read-access tokens required — optional --redact-paths hashes internal file paths",
+              "10-Year Immutable Release Vault (CRA Art. 13.13 archive with SHA-256 proofs)",
+              "Daily 24h ENISA KEV Watch across ALL older shipped versions (zero repo cloning)",
+              "Instant Slack & email alerts + pre-filled 24h / 72h / 14-day ENISA incident packs",
               "Zero per-seat pricing cliffs — invite your whole team",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2">
@@ -200,7 +226,7 @@ export function PricingCards() {
 
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-slate-300">
             {[
-              "Everything in Starter, plus up to 25 private repositories",
+              "Everything in Starter, plus up to 25 private/confidential repositories",
               "Hosted CRA Trust Portal (security.yourcompany.com)",
               "Enterprise customer downloads for signed SBOM + OpenVEX per release",
               "Human OpenVEX sign-off & dynamic-import review audit trail",
@@ -351,11 +377,12 @@ export function PricingCards() {
       <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-slate-800 bg-[#10131b] p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="max-w-xl">
           <h2 className="text-base font-semibold text-slate-100">
-            Need unlimited repos, EU-only data residency, or SSO/SAML?
+            Need air-gapped self-hosting, EU-only VPC deployment, or SSO/SAML?
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Enterprise plans start at €999/month with dedicated EU Vault storage, Annex III/IV
-            notified-body export packs, and custom SLA.
+            Enterprise plans start at €999/month for banks, exchanges, and regulated manufacturers
+            who run Vexline Vault inside their own private VPC/Docker network (zero outbound data),
+            plus Annex III/IV notified-body packs and custom SLA.
           </p>
         </div>
         <button
@@ -384,12 +411,13 @@ export function PricingCards() {
           </div>
           <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
             <h3 className="text-sm font-semibold text-slate-100">
-              Do you store our private source code?
+              Do you ever access or store our confidential source code?
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              No. With our GitHub Action, scanning happens inside your own CI runner and only
-              uploads the SBOM, OpenVEX, and metadata to your 10-Year Release Vault — your source
-              code never leaves your runner.
+              Never. Our Apache-2.0 CLI scans inside your own CI runner (GitHub, GitLab, Bitbucket,
+              or Jenkins) and only syncs open-source SBOM/VEX metadata — zero source code, zero repo
+              OAuth tokens, and optional <code className="font-mono">--redact-paths</code> hides
+              internal filenames too.
             </p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
