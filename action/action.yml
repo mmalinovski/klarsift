@@ -1,5 +1,5 @@
 name: "Vexline EU CRA Readiness & OpenVEX Gate"
-description: "Generate BSI TR-03183-2 CycloneDX 1.7 SBOM, run zero-install JS/TS reachability, export OpenVEX v0.2.0 + Annex VII draft, and gate on 24h ENISA KEV triggers."
+description: "Generate BSI TR-03183-2 CycloneDX 1.7 SBOM, run zero-install JS/TS/Python/Go/Rust reachability, export OpenVEX v0.2.0 + Annex VII draft, and gate on 24h ENISA KEV triggers."
 branding:
   icon: "shield"
   color: "blue"
@@ -26,9 +26,9 @@ inputs:
     required: false
     default: "true"
   cli-version:
-    description: "Pinned vexline npm version to run (defaults to 0.2.0)"
+    description: "Pinned vexline npm version to run (defaults to 0.3.0)"
     required: false
-    default: "0.2.0"
+    default: "0.3.0"
   use-local:
     description: "Build and run CLI from this action repository instead of npm (used for self-CI)"
     required: false
