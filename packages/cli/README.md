@@ -14,6 +14,9 @@ npx vexline scan .
 
 # Fail CI if a reachable CISA KEV (24h ENISA Article 14 trigger) is detected
 npx vexline scan . --out ./cra-bundle --fail-on-kev
+
+# Lock a confidential release in your 10-Year EU CRA Vault (0% source code uploaded)
+VEXLINE_API_KEY="vx_live_..." npx vexline scan . --upload --redact-paths --tag v1.0.0
 ```
 
 ## Generated Files (`./vexline-out/`)
