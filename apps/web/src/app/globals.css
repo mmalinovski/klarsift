@@ -101,6 +101,50 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Pointer cursor on all interactive controls (Tailwind v4 Preflight defaults buttons to cursor:default) */
+:where(
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"],
+    [role="option"],
+    a[href],
+    summary,
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    label:has(input[type="checkbox"]:not(:disabled)),
+    label:has(input[type="radio"]:not(:disabled))
+  ) {
+  cursor: pointer;
+}
+
+:where(button:disabled, select:disabled, input:disabled) {
+  cursor: not-allowed;
+}
+
+/* Tooltip vertical flip transform */
+.vex-tooltip-box[data-placement="top"] {
+  transform: translateY(-100%);
+}
+.vex-tooltip-box[data-placement="bottom"] {
+  transform: translateY(0);
+}
+
+/* Smooth dropdown entrance */
+.vex-dropdown-menu {
+  animation: vex-pop-in 120ms ease-out;
+}
+@keyframes vex-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* Crisp light-mode token adaptation for dark-authored Tailwind utilities */
 :root:has(> head > meta[name="color-scheme"][content="light"]) header {
   background-color: rgba(248, 250, 252, 0.92) !important;
@@ -117,7 +161,8 @@ body {
 @layer utilities {
   :root:has(> head > meta[name="color-scheme"][content="light"]) {
     .bg-\[\#090b10\],
-    .bg-\[\#090b10\]\/90 {
+    .bg-\[\#090b10\]\/90,
+    .bg-\[\#090b10\]\/80 {
       background-color: #f8fafc !important;
     }
     .bg-\[\#10131b\],
@@ -130,8 +175,12 @@ body {
     .bg-slate-800\/90 {
       background-color: #e2e8f0 !important;
     }
-    .from-sky-950\/40 {
+    .from-sky-950\/40,
+    .from-sky-950\/30 {
       --tw-gradient-from: #e0f2fe !important;
+    }
+    .from-emerald-950\/20 {
+      --tw-gradient-from: #d1fae5 !important;
     }
     .via-\[\#10131b\],
     .to-\[\#10131b\] {
@@ -145,7 +194,8 @@ body {
       background-color: #ecfdf5 !important;
     }
     .bg-rose-950\/40,
-    .bg-rose-950\/20 {
+    .bg-rose-950\/20,
+    .bg-rose-950\/10 {
       background-color: #fff1f2 !important;
     }
     .border-slate-800,
@@ -200,20 +250,26 @@ body {
   @media (prefers-color-scheme: light) {
     :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) {
       .bg-\[\#090b10\],
-      .bg-\[\#090b10\]\/90 {
+      .bg-\[\#090b10\]\/90,
+      .bg-\[\#090b10\]\/80 {
         background-color: #f8fafc !important;
       }
       .bg-\[\#10131b\],
       .bg-slate-900,
-      .bg-slate-900\/70 {
+      .bg-slate-900\/70,
+      .bg-slate-900\/60 {
         background-color: #ffffff !important;
       }
       .bg-slate-800,
       .bg-slate-800\/90 {
         background-color: #e2e8f0 !important;
       }
-      .from-sky-950\/40 {
+      .from-sky-950\/40,
+      .from-sky-950\/30 {
         --tw-gradient-from: #e0f2fe !important;
+      }
+      .from-emerald-950\/20 {
+        --tw-gradient-from: #d1fae5 !important;
       }
       .via-\[\#10131b\],
       .to-\[\#10131b\] {
@@ -227,7 +283,8 @@ body {
         background-color: #ecfdf5 !important;
       }
       .bg-rose-950\/40,
-      .bg-rose-950\/20 {
+      .bg-rose-950\/20,
+      .bg-rose-950\/10 {
         background-color: #fff1f2 !important;
       }
       .border-slate-800,

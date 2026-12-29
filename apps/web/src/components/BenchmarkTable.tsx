@@ -16,7 +16,17 @@ import { humanizeError } from "@/lib/errors";
 import type { VexlineEvent } from "@/lib/events";
 import { useLiveEvents } from "@/lib/use-live-events";
 import { Spinner } from "./Spinner";
+import { InfoTip } from "./InfoTip";
+import { SelectDropdown, type SelectOption } from "./SelectDropdown";
 import { useToast } from "./ToastProvider";
+
+const SORT_OPTIONS: SelectOption<"default" | "noise_cut" | "deps" | "reachable" | "status">[] = [
+  { value: "default", label: "Featured", description: "Popular self-hosted projects first" },
+  { value: "noise_cut", label: "Biggest Noise Cut", description: "Highest % of false alarms removed" },
+  { value: "deps", label: "Most Packages", description: "Largest software supply chains" },
+  { value: "reachable", label: "Most Real Alerts", description: "Highest reachable vulnerability count" },
+  { value: "status", label: "Active / Done First", description: "Running and finished scans at top" },
+];
 
 export type RowStatus = "done" | "running" | "pending" | "failed";
 
@@ -572,21 +582,14 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="benchmark-sort" className="sr-only">
-              Sort repositories
-            </label>
-            <select
-              id="benchmark-sort"
+            <SelectDropdown
+              ariaLabel="Sort repositories"
+              prefix="Sort:"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="min-h-[40px] flex-1 rounded-lg border border-slate-800 bg-[#10131b] px-3 py-1.5 text-sm text-slate-200 focus:border-sky-400 focus:outline-none sm:flex-none sm:text-xs"
-            >
-              <option value="default">Sort: Featured</option>
-              <option value="noise_cut">Sort: Biggest Noise Cut</option>
-              <option value="deps">Sort: Most Packages</option>
-              <option value="reachable">Sort: Most Real Alerts</option>
-              <option value="status">Sort: Active / Done First</option>
-            </select>
+              options={SORT_OPTIONS}
+              onChange={(v) => setSortBy(v)}
+              className="min-w-[200px] flex-1 sm:flex-none"
+            />
 
             <button
               type="button"
@@ -661,11 +664,46 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
               <tr>
                 <th>Repository</th>
                 <th>Status</th>
-                <th>Packages</th>
-                <th>Raw → Real Alerts</th>
-                <th>Noise Cut</th>
-                <th>SECURITY.md</th>
-                <th>security.txt</th>
+                <th>
+                  Packages
+                  <InfoTip
+                    label="What are Packages?"
+                    title="Total Open-Source Ingredients (SBOM)"
+                    text="Every third-party open-source library found in this repo's lockfile across JS/TS, Python, Go, Rust, and Java."
+                  />
+                </th>
+                <th>
+                  Raw → Real Alerts
+                  <InfoTip
+                    label="What is Raw vs Real Alerts?"
+                    title="False Alarms vs. Real Risks"
+                    text="Raw = every security alert a standard scanner dumps from the lockfile. Real = only vulnerabilities inside packages actually imported by production code."
+                  />
+                </th>
+                <th>
+                  Noise Cut
+                  <InfoTip
+                    label="What is Noise Cut?"
+                    title="False Alarms Eliminated"
+                    text="Percentage of dependency CVEs proven to be dev-only, test-only, type-only, or never imported at runtime."
+                  />
+                </th>
+                <th>
+                  SECURITY.md
+                  <InfoTip
+                    label="What is SECURITY.md?"
+                    title="Vulnerability Disclosure Policy"
+                    text="A public file telling researchers how to safely report security bugs to your team — required under EU CRA vulnerability handling rules."
+                  />
+                </th>
+                <th>
+                  security.txt
+                  <InfoTip
+                    label="What is security.txt?"
+                    title="RFC 9116 Standard Contact File"
+                    text="A machine-readable file at /.well-known/security.txt listing your security contact email and policy URL so automated tools and researchers can reach you fast."
+                  />
+                </th>
                 <th>Action</th>
               </tr>
             </thead>

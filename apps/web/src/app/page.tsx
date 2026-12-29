@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FileJson2, Lock, Radar, ShieldCheck } from "lucide-react";
 import { ScannerForm } from "@/components/ScannerForm";
+import { InfoTip } from "@/components/InfoTip";
 import { WaitlistBar } from "@/components/WaitlistBar";
 
 export default function HomePage() {
@@ -21,10 +22,25 @@ export default function HomePage() {
           Paste any public <strong className="text-slate-200">JS/TS, Python, Go, Rust, or Java</strong>{" "}
           GitHub repo. In ~15 seconds, Vexline traces your real imports and function calls to cut
           false-alarm alerts, builds your EU-ready software inventory (
-          <strong className="text-slate-200">BSI SBOM</strong> +{" "}
-          <strong className="text-slate-200">OpenVEX</strong>), drafts your{" "}
-          <strong className="text-slate-200">24h ENISA Article 14 pack</strong>, and flags active
-          exploits — with zero install and zero login.
+          <strong className="text-slate-200">BSI SBOM</strong>
+          <InfoTip
+            label="What is a BSI SBOM?"
+            title="Software Bill of Materials (BSI TR-03183-2)"
+            text="A complete list of every open-source library inside your app, formatted with SHA-512 fingerprints and licenses to match Germany's EU Cyber Resilience Act checklist."
+          />{" "}
+          + <strong className="text-slate-200">OpenVEX</strong>
+          <InfoTip
+            label="What is OpenVEX?"
+            title="Proof That False Alarms Don't Affect You"
+            text="A standard compliance file explaining which security alerts aren't reachable in your app so auditors and enterprise buyers don't block your release."
+          />
+          ), drafts your <strong className="text-slate-200">24h ENISA pack</strong>
+          <InfoTip
+            label="What is the 24h ENISA pack?"
+            title="EU Emergency Incident Report Template"
+            text="If hackers actively exploit a bug in your software, EU CRA Article 14 gives you 24 hours to warn Europe's cyber agency (ENISA). Vexline pre-fills all 3 required report stages."
+          />
+          , and flags active exploits — with zero install and zero login.
         </p>
 
         <div className="mt-8 flex w-full justify-center">

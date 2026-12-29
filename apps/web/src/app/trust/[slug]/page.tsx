@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Download, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { InfoTip } from "@/components/InfoTip";
 import { supaJson } from "@/lib/cloud-auth";
 
 export const dynamic = "force-dynamic";
@@ -126,12 +127,26 @@ export default async function TrustPortalPage({
             </p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-[#090b10]/80 p-4">
-            <p className="text-xs text-slate-400">Avg BSI TR-03183-2 SBOM Score</p>
+            <p className="text-xs text-slate-400">
+              Avg BSI TR-03183-2 SBOM Score
+              <InfoTip
+                label="What is BSI TR-03183-2 SBOM Score?"
+                title="EU-Ready Software Inventory Score"
+                text="Measures how complete each release's Software Bill of Materials is against Germany's BSI EU CRA guideline (CycloneDX 1.6+, package URLs, SHA-512 fingerprints, and licenses)."
+              />
+            </p>
             <p className="mt-1 font-mono text-2xl font-bold text-sky-400">{avgBsi}%</p>
             <p className="mt-0.5 text-[11px] text-slate-500">CycloneDX 1.7 + SHA-512 hashes</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-[#090b10]/80 p-4">
-            <p className="text-xs text-slate-400">Active 24h ENISA KEVs</p>
+            <p className="text-xs text-slate-400">
+              Active 24h ENISA KEVs
+              <InfoTip
+                label="What are Active 24h ENISA KEVs?"
+                title="Actively Exploited Bugs (EU 24-Hour Rule)"
+                text="Shows whether any archived release contains a reachable bug from CISA's Known Exploited list — which legally triggers a 24-hour EU CRA Article 14 notice to ENISA."
+              />
+            </p>
             <p
               className={`mt-1 flex items-center gap-1.5 font-mono text-2xl font-bold ${
                 totalKevs === 0 ? "text-emerald-400" : "text-rose-400"

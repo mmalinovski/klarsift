@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Lock, ShieldAlert, Sparkles } from "lucide-react";
 import { humanizeError } from "@/lib/errors";
 import { Spinner } from "./Spinner";
+import { InfoTip } from "./InfoTip";
 import { useToast } from "./ToastProvider";
 
 type PaidTier = "pricing_starter" | "pricing_growth" | "pricing_enterprise";
@@ -112,8 +113,13 @@ export function PricingCards() {
             </p>
           </div>
         </div>
-        <span className="shrink-0 self-start rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300 sm:self-center">
+        <span className="inline-flex shrink-0 items-center self-start rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300 sm:self-center">
           0% Source Code Uploaded
+          <InfoTip
+            label="How does 0% Source Code Uploaded work?"
+            title="Zero-Source-Code Architecture"
+            text="The CLI scans inside your own CI runner and throws away your source code before syncing. Only your open-source dependency list (SBOM) and vulnerability status are archived in Vexline Cloud."
+          />
         </span>
       </div>
 

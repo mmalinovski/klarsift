@@ -26,6 +26,7 @@ import {
 import { humanizeError } from "@/lib/errors";
 import { useLiveEvents } from "@/lib/use-live-events";
 import { Spinner } from "./Spinner";
+import { InfoTip } from "./InfoTip";
 import { useToast } from "./ToastProvider";
 import { WaitlistBar } from "./WaitlistBar";
 
@@ -386,7 +387,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
       {/* Top 4 Metric Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">False Alarms Filtered Out</div>
+          <div className="text-xs font-medium text-slate-400">
+            False Alarms Filtered Out
+            <InfoTip
+              label="How are false alarms filtered out?"
+              title="Zero-Install Reachability Analysis"
+              text="Standard scanners flag every vulnerable library in your lockfile even if it's only used for tests or never imported. Vexline reads your real source imports to isolate only packages your app actually runs."
+            />
+          </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-emerald-400">
               {report.metrics.noiseReductionPct}%
@@ -403,7 +411,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">Urgent 24h ENISA Triggers</div>
+          <div className="text-xs font-medium text-slate-400">
+            Urgent 24h ENISA Triggers
+            <InfoTip
+              label="What are Urgent 24h ENISA Triggers?"
+              title="EU CRA Article 14 Emergency Clock"
+              text="Bugs on CISA's Known Exploited Vulnerabilities (KEV) list are actively attacked by hackers in the wild. Under EU law, if one is reachable in your shipped app, you have 24 hours to submit an early warning to ENISA."
+            />
+          </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
               className={`font-mono text-3xl font-bold ${
@@ -422,7 +437,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">EU SBOM Completeness</div>
+          <div className="text-xs font-medium text-slate-400">
+            EU SBOM Completeness
+            <InfoTip
+              label="What is EU SBOM Completeness?"
+              title="Software Bill of Materials (BSI TR-03183-2)"
+              text="An SBOM is a complete ingredient list of every library inside your app. This score checks Germany's BSI EU CRA checklist: CycloneDX 1.6+, package URLs, SHA-512 checksums, licenses, and separated OpenVEX."
+            />
+          </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-sky-400">
               {report.bsiCheck.score}%
@@ -438,7 +460,14 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <div className="text-xs font-medium text-slate-400">Security Basics Checklist</div>
+          <div className="text-xs font-medium text-slate-400">
+            Security Basics Checklist
+            <InfoTip
+              label="What is the Security Basics Checklist?"
+              title="EU CRA Repository Hygiene"
+              text="Checks whether your repo has basic EU compliance essentials: a SECURITY.md disclosure policy, RFC 9116 security.txt contact file, pinned lockfile, license, and automated dependency updates."
+            />
+          </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
               className={`font-mono text-3xl font-bold ${
@@ -1052,20 +1081,24 @@ function FindingList({
                       </span>
                     )}
                     {v.symbolMatchStatus === "confirmed_called" && (
-                      <span
-                        title={`Vulnerable symbol directly referenced: ${(v.matchedSymbols || []).join(", ")}`}
-                        className="rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-200"
-                      >
+                      <span className="inline-flex items-center rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-200">
                         Fn Called:{" "}
                         {(v.matchedSymbols?.[0] || v.vulnerableSymbols?.[0] || "").slice(0, 48)}
+                        <InfoTip
+                          label="What does Fn Called mean?"
+                          title="Vulnerable Function Confirmed Called"
+                          text="Your source code directly calls the exact vulnerable function reported in this CVE. Prioritize upgrading this package."
+                        />
                       </span>
                     )}
                     {v.symbolMatchStatus === "not_directly_called" && (
-                      <span
-                        title={`Package is imported, but vulnerable function(s) (${(v.vulnerableSymbols || []).join(", ")}) were not directly referenced in your source files.`}
-                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300"
-                      >
+                      <span className="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300">
                         Fn Not Directly Called ({(v.vulnerableSymbols || []).slice(0, 2).join(", ")})
+                        <InfoTip
+                          label="What does Fn Not Directly Called mean?"
+                          title="Lower Priority — Specific Buggy Function Not Called"
+                          text="You import this library, but we did not see your code directly calling the specific vulnerable function(s) listed in this CVE. Keep an eye on transitive callers, then review and sign off."
+                        />
                       </span>
                     )}
                     {v.summary && <span className="text-slate-400">{v.summary}</span>}

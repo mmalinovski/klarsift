@@ -24,6 +24,8 @@ import {
   Users,
 } from "lucide-react";
 import { Spinner } from "./Spinner";
+import { InfoTip } from "./InfoTip";
+import { SelectDropdown, type SelectOption } from "./SelectDropdown";
 import { useToast } from "./ToastProvider";
 
 interface WorkspaceData {
@@ -98,6 +100,13 @@ interface WorkspaceData {
 }
 
 type TabKey = "vault" | "alerts" | "keys" | "team";
+
+const ALERT_STATUS_OPTIONS: SelectOption<string>[] = [
+  { value: "open", label: "Open", description: "Needs review by your team", dotClass: "bg-rose-400" },
+  { value: "acknowledged", label: "Acknowledged", description: "Team is investigating", dotClass: "bg-sky-400" },
+  { value: "filed_enisa", label: "Filed ENISA", description: "Reported to EU ENISA portal", dotClass: "bg-amber-400" },
+  { value: "resolved", label: "Resolved", description: "Patched or mitigated", dotClass: "bg-emerald-400" },
+];
 
 export function CloudDashboard() {
   const router = useRouter();
@@ -383,6 +392,11 @@ export function CloudDashboard() {
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
               <Lock className="h-3 w-3" aria-hidden="true" />
               0% Source Code Uploaded
+              <InfoTip
+                label="What does 0% Source Code Uploaded mean?"
+                title="Your Confidential Code Stays Inside Your Network"
+                text="Our open-source CLI runs inside your own computer or CI pipeline. Only open-source library lists (SBOM) and compliance summaries sync here — never your proprietary code."
+              />
             </span>
             <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] text-sky-300 uppercase">
               {data.org.plan.replace("_", " ")} · {data.projects.length}/{data.org.max_projects} Projects
@@ -443,14 +457,28 @@ export function CloudDashboard() {
           <p className="mt-1 text-[11px] text-slate-500">Synced via Zero-Source CI CLI</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <p className="text-xs text-slate-400">10-Year Locked Releases</p>
+          <p className="text-xs text-slate-400">
+            10-Year Locked Releases
+            <InfoTip
+              label="What is the 10-Year Release Vault?"
+              title="EU CRA Article 13.13 Compliance Archive"
+              text="European law requires keeping your SBOM and compliance files available for 10 years after shipping a version. Once locked here, a release tag cannot be altered or deleted — proving authenticity to auditors."
+            />
+          </p>
           <p className="mt-1 font-mono text-2xl font-bold text-emerald-400">
             {data.releases.length}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Immutable SHA-256 CRA Art. 13.13</p>
+          <p className="mt-1 text-[11px] text-slate-500">Tamper-proof SHA-256 archive (CRA Art. 13.13)</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <p className="text-xs text-slate-400">Active 24h ENISA KEVs</p>
+          <p className="text-xs text-slate-400">
+            Active 24h ENISA KEVs
+            <InfoTip
+              label="What are Active 24h ENISA KEVs?"
+              title="Actively Exploited Bugs (24-Hour EU Rule)"
+              text="CISA KEV lists vulnerabilities hackers are actively exploiting right now. Under EU CRA Article 14, if an actively exploited bug affects your software, you must notify Europe's cyber agency (ENISA) within 24 hours."
+            />
+          </p>
           <p
             className={`mt-1 font-mono text-2xl font-bold ${
               openKevs.length > 0 ? "text-rose-400" : "text-emerald-400"
@@ -569,8 +597,13 @@ export function CloudDashboard() {
                             {rel.tag_name}
                           </span>
                           {rel.paths_redacted && (
-                            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                            <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
                               Paths Redacted
+                              <InfoTip
+                                label="What does Paths Redacted mean?"
+                                title="Internal Filenames Hidden"
+                                text="Scanned with --redact-paths: internal file and folder names were scrambled into anonymous hashes (like file#a1b2c3d4:42) before leaving your network."
+                              />
                             </span>
                           )}
                           <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400">
@@ -701,17 +734,15 @@ export function CloudDashboard() {
                           <Download className="h-3.5 w-3.5" />
                           <span>{alert.is_kev ? "24h ENISA Pack" : "ENISA Draft"}</span>
                         </a>
-                        <select
-                          aria-label={`Status for ${alert.vuln_id}`}
+                        <SelectDropdown
+                          ariaLabel={`Status for ${alert.vuln_id}`}
+                          size="sm"
+                          align="right"
                           value={alert.status}
-                          onChange={(e) => void handleAlertStatus(alert.id, e.target.value)}
-                          className="min-h-[36px] rounded-lg border border-slate-700 bg-[#090b10] px-2.5 text-xs text-slate-200"
-                        >
-                          <option value="open">Open</option>
-                          <option value="acknowledged">Acknowledged</option>
-                          <option value="filed_enisa">Filed ENISA</option>
-                          <option value="resolved">Resolved</option>
-                        </select>
+                          options={ALERT_STATUS_OPTIONS}
+                          onChange={(nextStatus) => void handleAlertStatus(alert.id, nextStatus)}
+                          className="min-w-[155px]"
+                        />
                       </div>
                     </div>
                   </div>
