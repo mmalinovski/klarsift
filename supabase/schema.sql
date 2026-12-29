@@ -85,6 +85,8 @@ create table if not exists public.vexline_orgs (
   max_projects integer not null default 5,
   slack_webhook_url text,
   alert_emails text[] not null default '{}',
+  trust_portal_enabled boolean not null default false,
+  trust_portal_headline text,
   created_at timestamptz not null default now()
 );
 

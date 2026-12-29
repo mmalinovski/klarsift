@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
@@ -8,6 +9,8 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
+  Globe,
   KeyRound,
   Lock,
   LogOut,
@@ -34,6 +37,8 @@ interface WorkspaceData {
     hasSlackWebhook: boolean;
     slack_webhook_url: string | null;
     alert_emails: string[];
+    trust_portal_enabled: boolean;
+    trust_portal_headline: string | null;
   };
   role: string;
   members: Array<{ id: string; name: string; email: string; role: string; created_at: string }>;
@@ -119,6 +124,9 @@ export function CloudDashboard() {
   const [emailsInput, setEmailsInput] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
+  const [trustEnabled, setTrustEnabled] = useState(false);
+  const [trustHeadline, setTrustHeadline] = useState("");
+  const [savingTrust, setSavingTrust] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -130,6 +138,8 @@ export function CloudDashboard() {
       const json = (await res.json()) as WorkspaceData;
       setData(json);
       setEmailsInput((json.org.alert_emails || []).join(", "));
+      setTrustEnabled(Boolean(json.org.trust_portal_enabled));
+      setTrustHeadline(json.org.trust_portal_headline || "");
     } catch {
       notify({ variant: "error", title: "Could not load workspace" });
     } finally {
@@ -291,6 +301,36 @@ export function CloudDashboard() {
     }
   }
 
+  async function handleSaveTrustPortal(e: FormEvent) {
+    e.preventDefault();
+    setSavingTrust(true);
+    try {
+      const res = await fetch("/api/cloud/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          trustPortalEnabled: trustEnabled,
+          trustPortalHeadline: trustHeadline.trim() || null,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        notify({ variant: "error", title: "Could not update Trust Portal", description: json.error });
+        return;
+      }
+      notify({
+        variant: "success",
+        title: trustEnabled ? "Public CRA Trust Portal published" : "Trust Portal set to private",
+        description: trustEnabled
+          ? `Enterprise customers can now download SBOM & OpenVEX at /trust/${data?.org.slug}.`
+          : "Public access is disabled.",
+      });
+      await loadWorkspace();
+    } finally {
+      setSavingTrust(false);
+    }
+  }
+
   async function handleTestAlert() {
     setSendingTest(true);
     try {
@@ -324,7 +364,7 @@ export function CloudDashboard() {
   const openAlerts = data.alerts.filter((a) => a.status === "open");
   const openKevs = openAlerts.filter((a) => a.is_kev);
 
-  const sampleCliCmd = `VEXLINE_API_KEY="${newlyCreatedSecret || "vx_live_YOUR_KEY"}" \\\n  npx vexline scan . --upload --redact-paths --project "${data.org.slug}/my-service" --tag v1.0.0`;
+  const sampleCliCmd = `VEXLINE_API_KEY="${newlyCreatedSecret || "vx_live_YOUR_KEY"}" npx vexline scan . --upload --redact-paths --project "${data.org.slug}/my-service" --tag v1.0.0`;
 
   const sampleGhAction = `- uses: mmalinovski/vexline/action@v1
   with:
@@ -357,6 +397,17 @@ export function CloudDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {data.org.trust_portal_enabled && (
+            <Link
+              href={`/trust/${data.org.slug}`}
+              target="_blank"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Trust Portal</span>
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleRunKevWatch}
@@ -915,6 +966,98 @@ export function CloudDashboard() {
                   <Send className="h-3.5 w-3.5" />
                   <span>{sendingTest ? "Sending..." : "Send Test Alert"}</span>
                 </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Hosted Public CRA Trust Portal (Growth Feature) */}
+          <div className="space-y-4 rounded-2xl border border-emerald-500/30 bg-[#10131b] p-5 lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-slate-100">
+                    Hosted Public CRA Trust Portal
+                  </h2>
+                  <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+                    Growth Preview
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Publish a read-only customer compliance page where enterprise buyers and EU
+                  auditors can verify SHA-256 checksums and download CycloneDX 1.7 SBOM + OpenVEX
+                  files per release (internal Annex VII and ENISA incident drafts remain strictly
+                  private).
+                </p>
+              </div>
+              {data.org.trust_portal_enabled && (
+                <Link
+                  href={`/trust/${data.org.slug}`}
+                  target="_blank"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <span>Open /trust/{data.org.slug}</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveTrustPortal} className="space-y-3">
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-800 bg-[#090b10] px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={trustEnabled}
+                  onChange={(e) => setTrustEnabled(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-600 accent-emerald-400"
+                />
+                <span className="text-xs font-medium text-slate-200">
+                  Enable public read-only Trust Portal at{" "}
+                  <code className="font-mono text-emerald-300">/trust/{data.org.slug}</code>
+                </span>
+              </label>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300">
+                  Public portal description (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={220}
+                  value={trustHeadline}
+                  onChange={(e) => setTrustHeadline(e.target.value)}
+                  placeholder={`Verified EU Cyber Resilience Act SBOMs & OpenVEX disclosures for ${data.org.name} customers.`}
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#090b10] px-3 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={savingTrust}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-400 px-4 text-xs font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-60"
+                >
+                  <span>{savingTrust ? "Saving..." : "Save Trust Portal Settings"}</span>
+                </button>
+                {data.org.trust_portal_enabled && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        "trust-url",
+                        `${window.location.origin}/trust/${data.org.slug}`,
+                        "Trust Portal URL"
+                      )
+                    }
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-[#090b10] px-3.5 text-xs font-medium text-slate-200 hover:border-emerald-500/50"
+                  >
+                    {copiedId === "trust-url" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>Copy Portal Link</span>
+                  </button>
+                )}
               </div>
             </form>
           </div>

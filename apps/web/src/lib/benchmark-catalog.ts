@@ -706,5 +706,90 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "category": "Communication",
     "hq": "4,476★",
     "stack": "Docker / TS"
+  },
+  // Iconic Python, Go & Rust self-hosted & developer software (multi-language benchmark)
+  {
+    "owner": "fastapi",
+    "repo": "fastapi",
+    "category": "Python Framework",
+    "hq": "82,000★",
+    "stack": "Python / uv"
+  },
+  {
+    "owner": "open-webui",
+    "repo": "open-webui",
+    "category": "AI & LLM App",
+    "hq": "85,000★",
+    "stack": "Python + TS"
+  },
+  {
+    "owner": "paperless-ngx",
+    "repo": "paperless-ngx",
+    "category": "Document Management",
+    "hq": "26,000★",
+    "stack": "Python / Docker"
+  },
+  {
+    "owner": "netbox-community",
+    "repo": "netbox",
+    "category": "Infrastructure",
+    "hq": "17,500★",
+    "stack": "Python / Django"
+  },
+  {
+    "owner": "pocketbase",
+    "repo": "pocketbase",
+    "category": "Backend Platform",
+    "hq": "45,000★",
+    "stack": "Go"
+  },
+  {
+    "owner": "traefik",
+    "repo": "traefik",
+    "category": "Cloud Proxy",
+    "hq": "54,000★",
+    "stack": "Go / Docker"
+  },
+  {
+    "owner": "caddyserver",
+    "repo": "caddy",
+    "category": "Web Server",
+    "hq": "63,000★",
+    "stack": "Go"
+  },
+  {
+    "owner": "go-gitea",
+    "repo": "gitea",
+    "category": "Git Forge",
+    "hq": "47,500★",
+    "stack": "Go + TS"
+  },
+  {
+    "owner": "dani-garcia",
+    "repo": "vaultwarden",
+    "category": "Password Manager",
+    "hq": "43,000★",
+    "stack": "Rust / Docker"
+  },
+  {
+    "owner": "meilisearch",
+    "repo": "meilisearch",
+    "category": "Search Engine",
+    "hq": "50,000★",
+    "stack": "Rust"
+  },
+  {
+    "owner": "BurntSushi",
+    "repo": "ripgrep",
+    "category": "Developer CLI",
+    "hq": "52,000★",
+    "stack": "Rust"
+  },
+  {
+    "owner": "sharkdp",
+    "repo": "bat",
+    "category": "Developer CLI",
+    "hq": "51,500★",
+    "stack": "Rust"
   }
 ];

@@ -6,6 +6,8 @@ const SettingsSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   slackWebhookUrl: z.string().trim().max(400).nullable().optional(),
   alertEmails: z.array(z.string().trim().email().max(200)).max(20).optional(),
+  trustPortalEnabled: z.boolean().optional(),
+  trustPortalHeadline: z.string().trim().max(220).nullable().optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -23,6 +25,12 @@ export async function PATCH(request: Request) {
 
   const patch: Record<string, unknown> = {};
   if (parsed.data.name) patch.name = parsed.data.name;
+  if (parsed.data.trustPortalEnabled !== undefined) {
+    patch.trust_portal_enabled = parsed.data.trustPortalEnabled;
+  }
+  if (parsed.data.trustPortalHeadline !== undefined) {
+    patch.trust_portal_headline = parsed.data.trustPortalHeadline || null;
+  }
   if (parsed.data.alertEmails !== undefined) {
     patch.alert_emails = Array.from(
       new Set(parsed.data.alertEmails.map((e) => e.toLowerCase()))

@@ -19,6 +19,8 @@ export interface CloudOrg {
   max_projects: number;
   slack_webhook_url: string | null;
   alert_emails: string[];
+  trust_portal_enabled: boolean;
+  trust_portal_headline: string | null;
   created_at: string;
 }
 
