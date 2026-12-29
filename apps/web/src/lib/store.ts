@@ -592,7 +592,6 @@ async function fetchLiveBenchmarkRowsUncached(): Promise<LiveBenchmarkRow[]> {
   }
 
   const allCached = [...reportMap.values()];
-  const seedKeys = new Set(BENCHMARK_REPOS.map((b) => slugKey(b.owner, b.repo)));
 
   const buildRow = (seed: BenchmarkSeed): LiveBenchmarkRow => {
     const k = slugKey(seed.owner, seed.repo);
@@ -614,27 +613,47 @@ async function fetchLiveBenchmarkRowsUncached(): Promise<LiveBenchmarkRow[]> {
     return { ...seed, status, error, report };
   };
 
-  const rows: LiveBenchmarkRow[] = BENCHMARK_REPOS.map(buildRow);
+  const inferStack = (lockfile?: string | null): string => {
+    if (!lockfile) return "Multi-Language";
+    const lf = lockfile.toLowerCase();
+    if (lf === "go.sum") return "Go";
+    if (lf === "cargo.lock") return "Rust";
+    if (lf === "pom.xml" || lf.includes("gradle")) return "Java";
+    if (lf === "uv.lock" || lf === "poetry.lock" || lf === "pipfile.lock" || lf === "requirements.txt") {
+      return "Python";
+    }
+    return "JS / TS";
+  };
 
-  // Include meaningful community-scanned JS/TS repos (hide 0-dep empty test repos from leaderboard)
+  const rows: LiveBenchmarkRow[] = [];
+  const emittedKeys = new Set<string>();
+  for (const seed of BENCHMARK_REPOS) {
+    const k = slugKey(seed.owner, seed.repo);
+    if (emittedKeys.has(k)) continue;
+    emittedKeys.add(k);
+    rows.push(buildRow(seed));
+  }
+
+  // Include meaningful community-scanned repos (hide 0-dep empty test repos from leaderboard)
   for (const rep of allCached) {
     const k = slugKey(rep.owner, rep.repo);
-    if (seedKeys.has(k)) continue;
+    if (emittedKeys.has(k)) continue;
     if (rep.metrics.totalComponents === 0) continue;
-    seedKeys.add(k);
+    emittedKeys.add(k);
     rows.push(
       buildRow({
         owner: rep.owner,
         repo: rep.repo,
         category: "Community Scanned",
         hq: "Public GitHub",
-        stack: "JS / TypeScript",
+        stack: inferStack(rep.hygiene?.lockfileType),
       })
     );
   }
 
   for (const [k, entry] of inFlightScans.entries()) {
-    if (seedKeys.has(k)) continue;
+    if (emittedKeys.has(k)) continue;
+    emittedKeys.add(k);
     const [owner, repo] = k.split("__");
     if (!owner || !repo) continue;
     rows.push({

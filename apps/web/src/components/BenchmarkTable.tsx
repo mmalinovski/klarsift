@@ -91,6 +91,18 @@ function matchesLanguage(stack: string, lang: LangFilter): boolean {
   );
 }
 
+function inferStackLabel(lockfileType?: string | null): string {
+  if (!lockfileType) return "Multi-Language";
+  const lf = lockfileType.toLowerCase();
+  if (lf === "go.sum") return "Go";
+  if (lf === "cargo.lock") return "Rust";
+  if (lf === "pom.xml" || lf.includes("gradle")) return "Java";
+  if (lf === "uv.lock" || lf === "poetry.lock" || lf === "pipfile.lock" || lf === "requirements.txt") {
+    return "Python";
+  }
+  return "JS / TS";
+}
+
 function dedupeRows(list: BenchmarkRowItem[]): BenchmarkRowItem[] {
   const seen = new Set<string>();
   const out: BenchmarkRowItem[] = [];
@@ -236,7 +248,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
               repo: event.repo,
               category: "Community Scanned",
               hq: "Public GitHub",
-              stack: "JS / TypeScript",
+              stack: "Scanning...",
               status: "running",
               report: null,
             },
@@ -261,7 +273,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
               repo: event.repo,
               category: "Community Scanned",
               hq: "Public GitHub",
-              stack: "JS / TypeScript",
+              stack: inferStackLabel(event.report.hygiene?.lockfileType),
               status: "done",
               report: event.report,
             },

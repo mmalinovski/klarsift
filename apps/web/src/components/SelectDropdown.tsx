@@ -38,6 +38,7 @@ export function SelectDropdown<T extends string>({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
   const [activeIdx, setActiveIdx] = useState(() =>
     Math.max(
       0,
@@ -102,7 +103,17 @@ export function SelectDropdown<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setOpen((prev) => {
+            const next = !prev;
+            if (next && buttonRef.current && typeof window !== "undefined") {
+              const rect = buttonRef.current.getBoundingClientRect();
+              const spaceBelow = window.innerHeight - rect.bottom;
+              setDropUp(spaceBelow < 240 && rect.top > spaceBelow);
+            }
+            return next;
+          });
+        }}
         className={`inline-flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-700/90 bg-[#10131b] text-left font-medium text-slate-200 transition hover:border-sky-500/60 hover:text-slate-100 focus-visible:border-sky-400 ${
           size === "sm" ? "min-h-[36px] px-3 py-1.5 text-xs" : "min-h-[40px] px-3.5 py-2 text-xs"
         }`}
@@ -130,9 +141,9 @@ export function SelectDropdown<T extends string>({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`vex-dropdown-menu absolute z-40 mt-1.5 min-w-[210px] overflow-hidden rounded-xl border border-slate-700 bg-[#10131b] p-1.5 shadow-2xl shadow-black/50 ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
+          className={`vex-dropdown-menu absolute z-40 max-h-60 min-w-[210px] overflow-y-auto rounded-xl border border-slate-700 bg-[#10131b] p-1.5 shadow-2xl shadow-black/50 ${
+            dropUp ? "bottom-full mb-1.5" : "mt-1.5"
+          } ${align === "right" ? "right-0" : "left-0"}`}
         >
           {options.map((opt, idx) => {
             const isSelected = opt.value === value;

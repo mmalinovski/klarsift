@@ -667,8 +667,8 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredComponents.map((comp) => (
-                    <tr key={comp.purl}>
+                  {filteredComponents.map((comp, compIdx) => (
+                    <tr key={`${comp.purl}-${compIdx}`}>
                       <th scope="row" className="font-mono text-xs text-slate-200">
                         {comp.name}
                       </th>
@@ -1012,7 +1012,7 @@ function FindingList({
 
         return (
           <article
-            key={finding.purl}
+            key={`${finding.purl}-${idx}`}
             onClick={() => onSelect(idx)}
             className={`rounded-xl border bg-[#10131b] p-4 transition ${
               isSelected ? "border-sky-500/60" : "border-slate-800 hover:border-slate-700"
@@ -1036,9 +1036,9 @@ function FindingList({
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{finding.reason}</p>
                 {finding.sampleCalls.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {finding.sampleCalls.map((call) => (
+                    {finding.sampleCalls.map((call, cIdx) => (
                       <code
-                        key={call}
+                        key={`${call}-${cIdx}`}
                         className="break-all rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-200"
                       >
                         {call}
@@ -1054,9 +1054,9 @@ function FindingList({
             </div>
 
             <div className="mt-3 space-y-2 border-t border-slate-800/80 pt-3">
-              {finding.vulnerabilities.map((v) => (
+              {finding.vulnerabilities.map((v, vIdx) => (
                 <div
-                  key={v.id}
+                  key={`${v.id}-${vIdx}`}
                   className="flex flex-col gap-1.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-wrap items-center gap-2">
