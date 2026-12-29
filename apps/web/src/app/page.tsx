@@ -18,10 +18,11 @@ export default function HomePage() {
         </h1>
 
         <p className="mt-4 max-w-2xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
-          Paste any public <strong className="text-slate-200">JS/TS, Python, Go, or Rust</strong>{" "}
-          GitHub repo. In ~15 seconds, Vexline traces your real imports to cut false-alarm alerts,
-          builds your EU-ready software inventory (<strong className="text-slate-200">BSI SBOM</strong>{" "}
-          + <strong className="text-slate-200">OpenVEX</strong>), drafts your{" "}
+          Paste any public <strong className="text-slate-200">JS/TS, Python, Go, Rust, or Java</strong>{" "}
+          GitHub repo. In ~15 seconds, Vexline traces your real imports and function calls to cut
+          false-alarm alerts, builds your EU-ready software inventory (
+          <strong className="text-slate-200">BSI SBOM</strong> +{" "}
+          <strong className="text-slate-200">OpenVEX</strong>), drafts your{" "}
           <strong className="text-slate-200">24h ENISA Article 14 pack</strong>, and flags active
           exploits — with zero install and zero login.
         </p>
@@ -42,7 +43,7 @@ export default function HomePage() {
             ·
           </span>
           <Link href="/benchmark" className="text-slate-300 hover:text-sky-300 hover:underline">
-            See 100 real self-hosted repos benchmarked
+            See 110+ real self-hosted repos benchmarked
           </Link>
         </div>
       </section>
@@ -66,10 +67,9 @@ export default function HomePage() {
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
               Normal scanners shout about every vulnerable package sitting in your lockfile. Vexline
-              reads your TypeScript, JavaScript, and Python imports directly (without running{" "}
-              <code className="font-mono text-xs text-slate-300">npm install</code> or{" "}
-              <code className="font-mono text-xs text-slate-300">pip install</code>) and drops
-              dev-only, type-only, and unused packages automatically.
+              reads your JS/TS, Python, Go, Rust, and Java/Kotlin imports &amp; function calls
+              directly (zero package installs) and drops dev-only, type-only, and unused packages
+              automatically.
             </p>
           </div>
 

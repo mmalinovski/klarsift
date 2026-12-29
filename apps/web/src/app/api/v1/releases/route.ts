@@ -209,6 +209,7 @@ export async function POST(request: Request) {
         else if (c.purl.startsWith("pkg:pypi/")) detectedEcosystems.add("python");
         else if (c.purl.startsWith("pkg:golang/")) detectedEcosystems.add("go");
         else if (c.purl.startsWith("pkg:cargo/")) detectedEcosystems.add("rust");
+        else if (c.purl.startsWith("pkg:maven/")) detectedEcosystems.add("java");
         return {
           purl: c.purl,
           name: c.name,

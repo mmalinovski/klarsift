@@ -137,7 +137,7 @@ export function PricingCards() {
           <ul className="mt-6 flex-1 space-y-2.5 text-sm text-slate-300">
             {[
               "Instant public GitHub repo scanner (no login)",
-              "JS/TS, Python, Go & Rust zero-install reachability",
+              "JS/TS, Python, Go, Rust & Java zero-install reachability",
               "BSI TR-03183-2 CycloneDX 1.7 SBOM + OpenVEX v0.2.0",
               "Annex VII Technical File & 24h ENISA Filing Pack drafts",
               "Local CLI (npx vexline) & 5-line GitHub Action (--fail-on-kev)",

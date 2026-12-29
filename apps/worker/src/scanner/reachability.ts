@@ -16,6 +16,12 @@ import {
   scanGoCodebase,
   scanRustCodebase,
 } from "./go-rust-reachability.js";
+import {
+  findJavaMavenImportMatch,
+  isJavaKnownTestArtifact,
+  isJavaRuntimeFrameworkArtifact,
+  scanJavaCodebase,
+} from "./java-reachability.js";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -128,6 +134,10 @@ export function inspectCraHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
   else if (fs.existsSync(path.join(repoDir, "go.sum"))) lockfileType = "go.sum";
   else if (fs.existsSync(path.join(repoDir, "Cargo.lock"))) lockfileType = "Cargo.lock";
+  else if (fs.existsSync(path.join(repoDir, "gradle.lockfile"))) lockfileType = "gradle.lockfile";
+  else if (fs.existsSync(path.join(repoDir, "pom.xml"))) lockfileType = "pom.xml";
+  else if (fs.existsSync(path.join(repoDir, "build.gradle.kts"))) lockfileType = "build.gradle.kts";
+  else if (fs.existsSync(path.join(repoDir, "build.gradle"))) lockfileType = "build.gradle";
   const hasLockfile = Boolean(lockfileType);
 
   const score =
@@ -314,14 +324,16 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     visit(sf);
   }
 
-  // 2b. Zero-install Python, Go & Rust reachability scans (for single-language & hybrid repos)
+  // 2b. Zero-install Python, Go, Rust & Java/Kotlin reachability scans (for single-language & hybrid repos)
   const pyScan = scanPythonCodebase(repoDir);
   const goScan = scanGoCodebase(repoDir);
   const rustScan = scanRustCodebase(repoDir);
+  const javaScan = scanJavaCodebase(repoDir);
   dynamicImportExpressions +=
     pyScan.dynamicImportExpressions +
     goScan.dynamicImportExpressions +
-    rustScan.dynamicImportExpressions;
+    rustScan.dynamicImportExpressions +
+    javaScan.dynamicImportExpressions;
 
   // 3. Propagate reachability forward across CycloneDX dependency graph ONLY from runtime roots
   const components = bom.components || [];
@@ -329,6 +341,7 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
   const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
   const goComponents: Array<{ ref: string; compName: string }> = [];
   const rustCrateToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
+  const javaComponents: Array<{ ref: string; compName: string; group?: string; artifact: string }> = [];
 
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
@@ -362,6 +375,18 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
       const rList = rustCrateToRefs.get(normCrate) || [];
       rList.push({ ref, compName: name });
       rustCrateToRefs.set(normCrate, rList);
+    } else if (c.purl?.startsWith("pkg:maven/")) {
+      javaComponents.push({ ref, compName: name, group: c.group, artifact: c.name });
+      const isOptionalOrTest =
+        c.scope === "optional" ||
+        javaScan.testCoords.has(name) ||
+        javaScan.testCoords.has(c.name) ||
+        isJavaKnownTestArtifact(c.name);
+      if (isOptionalOrTest && !javaScan.prodCoords.has(name) && !javaScan.prodCoords.has(c.name)) {
+        devDeps.add(name);
+      } else {
+        prodDeps.add(name);
+      }
     }
   }
 
@@ -454,6 +479,28 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     }
   }
 
+  // Seed reachable roots from Java/Kotlin non-test imports & Spring/Quarkus runtime frameworks
+  for (const { ref, compName, group, artifact } of javaComponents) {
+    const match = findJavaMavenImportMatch(group, artifact, javaScan);
+    if (match) {
+      pushUnique(runtimeImports, compName, match.loc);
+      for (const sym of match.symbolCalls) {
+        pushUnique(symbolCalls, compName, sym, 16);
+      }
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Java/Kotlin import at ${match.loc}`);
+        queue.push({ ref, root: compName });
+      }
+    } else if (prodDeps.has(compName) && isJavaRuntimeFrameworkArtifact(artifact)) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production Java runtime framework/driver (${artifact})`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+
   while (queue.length > 0) {
     const current = queue.shift()!;
     for (const childRef of depGraph.get(current.ref) || []) {
@@ -470,7 +517,8 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
       sourceFiles.length +
       pyScan.sourceFilesParsed +
       goScan.sourceFilesParsed +
-      rustScan.sourceFilesParsed,
+      rustScan.sourceFilesParsed +
+      javaScan.sourceFilesParsed,
     dynamicImportExpressions,
     prodDeps,
     devDeps,

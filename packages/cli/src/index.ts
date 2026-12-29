@@ -20,6 +20,12 @@ import {
   scanRustCodebase,
 } from "./go-rust-reachability.js";
 import {
+  findJavaMavenImportMatch,
+  isJavaKnownTestArtifact,
+  isJavaRuntimeFrameworkArtifact,
+  scanJavaCodebase,
+} from "./java-reachability.js";
+import {
   generateAnnexViiDraft,
   type BsiSbomCheck,
   type CraHygiene,
@@ -39,6 +45,7 @@ interface RawCdxComponent {
   group?: string;
   version?: string;
   purl?: string;
+  scope?: string;
   "bom-ref"?: string;
   hashes?: Array<{ alg: string; content: string }>;
   licenses?: Array<{ license?: { id?: string; name?: string }; expression?: string }>;
@@ -161,6 +168,10 @@ function inspectHygiene(repoDir: string): CraHygiene {
   else if (fs.existsSync(path.join(repoDir, "requirements.txt"))) lockfileType = "requirements.txt";
   else if (fs.existsSync(path.join(repoDir, "go.sum"))) lockfileType = "go.sum";
   else if (fs.existsSync(path.join(repoDir, "Cargo.lock"))) lockfileType = "Cargo.lock";
+  else if (fs.existsSync(path.join(repoDir, "gradle.lockfile"))) lockfileType = "gradle.lockfile";
+  else if (fs.existsSync(path.join(repoDir, "pom.xml"))) lockfileType = "pom.xml";
+  else if (fs.existsSync(path.join(repoDir, "build.gradle.kts"))) lockfileType = "build.gradle.kts";
+  else if (fs.existsSync(path.join(repoDir, "build.gradle"))) lockfileType = "build.gradle";
 
   const hasLockfile = Boolean(lockfileType);
   const score = (hasSecurityMd ? 30 : 0) + (hasSecurityTxt ? 20 : 0) + (hasDependabotOrRenovate ? 20 : 0) + (hasLicense ? 15 : 0) + (hasLockfile ? 15 : 0);
@@ -193,13 +204,14 @@ export async function scanLocalDirectory(
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-cli-"));
 
-  // Auto-detect JS/TS, Python, Go, and/or Rust ecosystems (supports hybrid repos in one pass)
+  // Auto-detect JS/TS, Python, Go, Rust, and/or Java ecosystems (supports hybrid repos in one pass)
   let hasJs = false;
   let hasPython = false;
   let hasGo = false;
   let hasRust = false;
+  let hasJava = false;
   const detectEco = (dir: string, depth: number) => {
-    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust)) return;
+    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust && hasJava)) return;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -209,7 +221,7 @@ export async function scanLocalDirectory(
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && entry.name !== ".venv" && entry.name !== "venv" && entry.name !== "__pycache__" && entry.name !== "vendor" && entry.name !== "target") {
+        if (!SKIP_DIRS.has(entry.name) && entry.name !== ".venv" && entry.name !== "venv" && entry.name !== "__pycache__" && entry.name !== "vendor" && entry.name !== "target" && entry.name !== ".gradle") {
           detectEco(path.join(dir, entry.name), depth + 1);
         }
       } else if (entry.isFile()) {
@@ -218,15 +230,17 @@ export async function scanLocalDirectory(
         if (n === "pyproject.toml" || n === "poetry.lock" || n === "uv.lock" || n === "pipfile.lock" || n === "setup.py" || /^requirements.*\.txt$/.test(n)) hasPython = true;
         if (n === "go.mod" || n === "go.sum") hasGo = true;
         if (n === "cargo.toml" || n === "cargo.lock") hasRust = true;
+        if (n === "pom.xml" || n === "build.gradle" || n === "build.gradle.kts" || n === "gradle.lockfile") hasJava = true;
       }
     }
   };
   detectEco(repoDir, 0);
-  const ecosystems: Array<"javascript" | "python" | "go" | "rust"> = [];
+  const ecosystems: Array<"javascript" | "python" | "go" | "rust" | "java"> = [];
   if (hasJs) ecosystems.push("javascript");
   if (hasPython) ecosystems.push("python");
   if (hasGo) ecosystems.push("go");
   if (hasRust) ecosystems.push("rust");
+  if (hasJava) ecosystems.push("java");
   if (ecosystems.length === 0) ecosystems.push("javascript");
 
   let bom: RawCdxBom;
@@ -421,19 +435,22 @@ export async function scanLocalDirectory(
     visit(sf);
   }
 
-  // Python, Go & Rust zero-install reachability scans (single-language & hybrid repos)
+  // Python, Go, Rust & Java/Kotlin zero-install reachability scans (single-language & hybrid repos)
   const pyScan = scanPythonCodebase(repoDir);
   const goScan = scanGoCodebase(repoDir);
   const rustScan = scanRustCodebase(repoDir);
+  const javaScan = scanJavaCodebase(repoDir);
   dynamicImportExpressions +=
     pyScan.dynamicImportExpressions +
     goScan.dynamicImportExpressions +
-    rustScan.dynamicImportExpressions;
+    rustScan.dynamicImportExpressions +
+    javaScan.dynamicImportExpressions;
 
   const nameToRefs = new Map<string, string[]>();
   const pyModuleToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
   const goComponents: Array<{ ref: string; compName: string }> = [];
   const rustCrateToRefs = new Map<string, Array<{ ref: string; compName: string }>>();
+  const javaComponents: Array<{ ref: string; compName: string; group?: string; artifact: string }> = [];
   for (const c of components) {
     const ref = c["bom-ref"] || c.purl;
     if (!ref) continue;
@@ -465,6 +482,18 @@ export async function scanLocalDirectory(
       const rList = rustCrateToRefs.get(normCrate) || [];
       rList.push({ ref, compName: n });
       rustCrateToRefs.set(normCrate, rList);
+    } else if (c.purl?.startsWith("pkg:maven/")) {
+      javaComponents.push({ ref, compName: n, group: c.group, artifact: c.name });
+      const isOptionalOrTest =
+        c.scope === "optional" ||
+        javaScan.testCoords.has(n) ||
+        javaScan.testCoords.has(c.name) ||
+        isJavaKnownTestArtifact(c.name);
+      if (isOptionalOrTest && !javaScan.prodCoords.has(n) && !javaScan.prodCoords.has(c.name)) {
+        devDeps.add(n);
+      } else {
+        prodDeps.add(n);
+      }
     }
   }
 
@@ -539,6 +568,26 @@ export async function scanLocalDirectory(
       if (!reachableRefs.has(ref)) {
         reachableRefs.add(ref);
         reachableReason.set(ref, `Direct Rust crate usage at ${locs[0]}`);
+        queue.push({ ref, root: compName });
+      }
+    }
+  }
+  for (const { ref, compName, group, artifact } of javaComponents) {
+    const match = findJavaMavenImportMatch(group, artifact, javaScan);
+    if (match) {
+      pushUnique(runtimeImports, compName, match.loc);
+      for (const sym of match.symbolCalls) {
+        pushUnique(symbolCalls, compName, sym);
+      }
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Direct Java/Kotlin import at ${match.loc}`);
+        queue.push({ ref, root: compName });
+      }
+    } else if (prodDeps.has(compName) && isJavaRuntimeFrameworkArtifact(artifact)) {
+      if (!reachableRefs.has(ref)) {
+        reachableRefs.add(ref);
+        reachableReason.set(ref, `Production Java runtime framework/driver (${artifact})`);
         queue.push({ ref, root: compName });
       }
     }
@@ -833,7 +882,8 @@ export async function scanLocalDirectory(
         sourceFiles.length +
         pyScan.sourceFilesParsed +
         goScan.sourceFilesParsed +
-        rustScan.sourceFilesParsed,
+        rustScan.sourceFilesParsed +
+        javaScan.sourceFilesParsed,
       totalComponents: components.length,
       reachableComponents,
       prunedComponents: Math.max(0, components.length - reachableComponents),

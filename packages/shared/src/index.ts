@@ -92,6 +92,11 @@ export const CURATED_CVE_SYMBOLS: Record<string, string[]> = {
   "CVE-2025-27789": ["transform", "transformSync", "transformAsync"],
   "CVE-2024-47764": ["parse"],
   "CVE-2023-54404": ["array", "string", "set", "map"],
+  // Java / Maven high-impact CVEs
+  "CVE-2021-44228": ["getLogger", "info", "error", "warn", "debug", "fatal"],
+  "CVE-2022-1471": ["load", "loadAll", "loadAs"],
+  "CVE-2020-36518": ["readValue", "readTree"],
+  "CVE-2022-42889": ["createInterpolatorStringSubstitutor", "replace"],
 };
 
 function normalizeSymbolLeaf(sym: string): string {

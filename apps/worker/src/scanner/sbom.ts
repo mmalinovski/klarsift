@@ -36,7 +36,7 @@ export interface RawCdxBom {
   [key: string]: unknown;
 }
 
-export type SupportedEcosystem = "javascript" | "python" | "go" | "rust";
+export type SupportedEcosystem = "javascript" | "python" | "go" | "rust" | "java";
 
 export interface SbomGenerationResult {
   bom: RawCdxBom;
@@ -63,9 +63,10 @@ export function detectRepoEcosystems(repoDir: string): SupportedEcosystem[] {
   let hasPython = false;
   let hasGo = false;
   let hasRust = false;
+  let hasJava = false;
 
   const scanDir = (dir: string, depth: number) => {
-    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust)) return;
+    if (depth > 2 || (hasJs && hasPython && hasGo && hasRust && hasJava)) return;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -106,6 +107,14 @@ export function detectRepoEcosystems(repoDir: string): SupportedEcosystem[] {
         if (n === "cargo.toml" || n === "cargo.lock") {
           hasRust = true;
         }
+        if (
+          n === "pom.xml" ||
+          n === "build.gradle" ||
+          n === "build.gradle.kts" ||
+          n === "gradle.lockfile"
+        ) {
+          hasJava = true;
+        }
       }
     }
   };
@@ -117,6 +126,7 @@ export function detectRepoEcosystems(repoDir: string): SupportedEcosystem[] {
   if (hasPython) ecosystems.push("python");
   if (hasGo) ecosystems.push("go");
   if (hasRust) ecosystems.push("rust");
+  if (hasJava) ecosystems.push("java");
   if (ecosystems.length === 0) ecosystems.push("javascript");
   return ecosystems;
 }
@@ -213,7 +223,7 @@ export async function generateBsiSbom(repoDir: string, workDir: string): Promise
 
   if (generated.length === 0) {
     throw new Error(
-      "Could not generate an SBOM (expected a JS/TS, Python, Go, or Rust manifest like package.json, pyproject.toml, go.mod, or Cargo.toml)."
+      "Could not generate an SBOM (expected a JS/TS, Python, Go, Rust, or Java manifest like package.json, pyproject.toml, go.mod, Cargo.toml, pom.xml, or build.gradle)."
     );
   }
 

@@ -441,3 +441,70 @@ test("Symbol-level CVE reachability distinguishes safe named imports from vulner
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test("Java reachability handles Maven pom.xml test scope, src/main imports, and Class.forName dynamic loading", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-java-test-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "pom.xml"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.acme</groupId>
+  <artifactId>demo</artifactId>
+  <version>1.0.0</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.17.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.yaml</groupId>
+      <artifactId>snakeyaml</artifactId>
+      <version>2.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.10.2</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>`
+    );
+
+    fs.mkdirSync(path.join(tmpDir, "src", "main", "java", "com", "acme"), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, "src", "test", "java", "com", "acme"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "main", "java", "com", "acme", "App.java"),
+      [
+        "package com.acme;",
+        "import com.fasterxml.jackson.databind.ObjectMapper;",
+        "public class App {",
+        "  public static void main(String[] args) throws Exception {",
+        "    ObjectMapper m = new ObjectMapper();",
+        "    Class.forName(args[0]);",
+        "  }",
+        "}",
+      ].join("\n")
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "test", "java", "com", "acme", "AppTest.java"),
+      "package com.acme;\nimport org.yaml.snakeyaml.Yaml;\nimport org.junit.jupiter.api.Test;\npublic class AppTest {}\n"
+    );
+
+    const res = await scanLocalDirectory(tmpDir, { offline: true });
+    assert.equal(res.report.metrics.sourceFilesParsed, 1, "Should parse App.java and skip src/test/AppTest.java");
+    assert.equal(res.report.metrics.dynamicImportExpressions, 1, "Should flag Class.forName dynamic loading");
+    assert.equal(res.report.hygiene.lockfileType, "pom.xml");
+
+    const byName = new Map(res.report.components.map((c) => [c.name, c]));
+    assert.equal(byName.get("com.fasterxml.jackson.core/jackson-databind")?.scope, "reachable");
+    assert.equal(byName.get("org.junit.jupiter/junit-jupiter")?.scope, "dev_only");
+    assert.equal(byName.get("org.yaml/snakeyaml")?.scope, "unreachable", "SnakeYAML used only in src/test must be unreachable");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
