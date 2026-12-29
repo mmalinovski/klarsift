@@ -206,9 +206,9 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
   {
     "owner": "Stirling-Tools",
     "repo": "Stirling-PDF",
-    "category": "DevOps & PaaS",
-    "hq": "99,802★",
-    "stack": "Docker / TS"
+    "category": "Document Tools",
+    "hq": "100,000★",
+    "stack": "Java + TS"
   },
   {
     "owner": "appwrite",
@@ -793,13 +793,6 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "stack": "Rust"
   },
   // Iconic Java / Spring Boot & Hybrid enterprise self-hosted apps
-  {
-    "owner": "Stirling-Tools",
-    "repo": "Stirling-PDF",
-    "category": "Document Tools",
-    "hq": "100,000★",
-    "stack": "Java + TS"
-  },
   {
     "owner": "kestra-io",
     "repo": "kestra",

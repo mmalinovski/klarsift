@@ -91,9 +91,21 @@ function matchesLanguage(stack: string, lang: LangFilter): boolean {
   );
 }
 
+function dedupeRows(list: BenchmarkRowItem[]): BenchmarkRowItem[] {
+  const seen = new Set<string>();
+  const out: BenchmarkRowItem[] = [];
+  for (const item of list) {
+    const k = rowKey(item.owner, item.repo);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(item);
+  }
+  return out;
+}
+
 export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[] }) {
   const { notify } = useToast();
-  const [rows, setRows] = useState<BenchmarkRowItem[]>(initialRows);
+  const [rows, setRows] = useState<BenchmarkRowItem[]>(() => dedupeRows(initialRows));
   const [batchRunning, setBatchRunning] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [changedKeys, setChangedKeys] = useState<Set<string>>(new Set());
@@ -309,7 +321,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         const freshlyChanged: string[] = [];
         setRows((prev) => {
           const prevMap = new Map(prev.map((r) => [rowKey(r.owner, r.repo), r]));
-          return data.rows!.map((serverRow) => {
+          return dedupeRows(data.rows!).map((serverRow) => {
             const k = rowKey(serverRow.owner, serverRow.repo);
             const previous = prevMap.get(k);
             const effectiveStatus: RowStatus =

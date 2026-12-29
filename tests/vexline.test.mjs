@@ -508,3 +508,16 @@ test("Java reachability handles Maven pom.xml test scope, src/main imports, and 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test("Benchmark catalog contains zero duplicate owner/repo entries", () => {
+  const txt = fs.readFileSync(
+    path.resolve(process.cwd(), "apps/web/src/lib/benchmark-catalog.ts"),
+    "utf8"
+  );
+  const pairs = [...txt.matchAll(/"owner":\s*"([^"]+)"[\s\S]*?"repo":\s*"([^"]+)"/g)].map((m) =>
+    `${m[1]}/${m[2]}`.toLowerCase()
+  );
+  const unique = new Set(pairs);
+  assert.equal(pairs.length, unique.size, "BENCHMARK_REPOS must not contain duplicate repos");
+});
