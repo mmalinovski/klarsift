@@ -791,5 +791,27 @@ export const BENCHMARK_REPOS: BenchmarkSeed[] = [
     "category": "Developer CLI",
     "hq": "51,500★",
     "stack": "Rust"
+  },
+  // Iconic Java / Spring Boot & Hybrid enterprise self-hosted apps
+  {
+    "owner": "Stirling-Tools",
+    "repo": "Stirling-PDF",
+    "category": "Document Tools",
+    "hq": "100,000★",
+    "stack": "Java + TS"
+  },
+  {
+    "owner": "kestra-io",
+    "repo": "kestra",
+    "category": "Workflow Engine",
+    "hq": "France (EU)",
+    "stack": "Java + JS"
+  },
+  {
+    "owner": "spring-projects",
+    "repo": "spring-petclinic",
+    "category": "Java Framework",
+    "hq": "9,800★",
+    "stack": "Java / Maven"
   }
 ];

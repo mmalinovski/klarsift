@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "State of Self-Hosted EU CRA Benchmark — Vexline",
   description:
-    "Live EU Cyber Resilience Act readiness benchmark across 112 popular self-hosted JS/TS, Python, Go & Rust repositories: SBOM coverage, reachable vs. false-alarm CVEs, and security hygiene.",
+    "Live EU Cyber Resilience Act readiness benchmark across 115 popular self-hosted JS/TS, Python, Go, Rust & Java repositories: SBOM coverage, reachable vs. false-alarm CVEs, and security hygiene.",
 };
 
 export default async function BenchmarkPage() {
@@ -24,9 +24,9 @@ export default async function BenchmarkPage() {
           How ready are popular self-hosted apps for the EU CRA?
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
-          We scanned 112 real open-core and self-hosted JavaScript/TypeScript, Python, Go, and Rust
-          projects to see how many security alerts are actually reachable in production — and which
-          repos are still missing basic EU Cyber Resilience Act files ahead of December 2027.
+          We scanned 115 real open-core and self-hosted JavaScript/TypeScript, Python, Go, Rust, and
+          Java projects to see how many security alerts are actually reachable in production — and
+          which repos are still missing basic EU Cyber Resilience Act files ahead of December 2027.
           Everything below updates live as scans run.
         </p>
       </div>
