@@ -450,7 +450,7 @@ export function CloudDashboard() {
           <p className="mt-1 text-[11px] text-slate-500">Immutable SHA-256 CRA Art. 13.13</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
-          <p className="text-xs text-slate-400">Open 24h ENISA KEV Triggers</p>
+          <p className="text-xs text-slate-400">Active 24h ENISA KEVs</p>
           <p
             className={`mt-1 font-mono text-2xl font-bold ${
               openKevs.length > 0 ? "text-rose-400" : "text-emerald-400"
@@ -459,7 +459,9 @@ export function CloudDashboard() {
             {openKevs.length}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            {openAlerts.length} total open alert(s) across old tags
+            {openKevs.length} KEV trigger{openKevs.length === 1 ? "" : "s"} ·{" "}
+            {openAlerts.length - openKevs.length} High/Critical CVE alert
+            {openAlerts.length - openKevs.length === 1 ? "" : "s"}
           </p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
@@ -482,7 +484,7 @@ export function CloudDashboard() {
         {(
           [
             { id: "vault", label: `10-Year Release Vault (${data.releases.length})`, icon: Archive },
-            { id: "alerts", label: `24h ENISA KEV Watch (${openAlerts.length})`, icon: Bell },
+            { id: "alerts", label: `KEV & CVE Watch (${openAlerts.length})`, icon: Bell },
             { id: "keys", label: "CI API Keys & Zero-Source Setup", icon: KeyRound },
             { id: "team", label: `Team (${data.members.length}) & Alerts`, icon: Users },
           ] as const
@@ -654,7 +656,7 @@ export function CloudDashboard() {
                             </span>
                           ) : (
                             <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
-                              {alert.severity}
+                              {alert.severity} · Not in CISA KEV
                             </span>
                           )}
                           <span className="font-mono text-sm font-bold text-slate-100">
@@ -690,10 +692,14 @@ export function CloudDashboard() {
                       <div className="flex flex-wrap items-center gap-2">
                         <a
                           href={`/api/cloud/releases/${alert.release_id}/download?format=enisa-pack`}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/30"
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            alert.is_kev
+                              ? "bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                              : "border border-slate-700 bg-[#090b10] text-slate-200 hover:border-sky-500/50 hover:text-sky-300"
+                          }`}
                         >
                           <Download className="h-3.5 w-3.5" />
-                          <span>24h ENISA Pack</span>
+                          <span>{alert.is_kev ? "24h ENISA Pack" : "ENISA Draft"}</span>
                         </a>
                         <select
                           aria-label={`Status for ${alert.vuln_id}`}

@@ -131,7 +131,7 @@ export default async function TrustPortalPage({
             <p className="mt-0.5 text-[11px] text-slate-500">CycloneDX 1.7 + SHA-512 hashes</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-[#090b10]/80 p-4">
-            <p className="text-xs text-slate-400">Reachable 24h ENISA KEVs</p>
+            <p className="text-xs text-slate-400">Active 24h ENISA KEVs</p>
             <p
               className={`mt-1 flex items-center gap-1.5 font-mono text-2xl font-bold ${
                 totalKevs === 0 ? "text-emerald-400" : "text-rose-400"
@@ -144,7 +144,9 @@ export default async function TrustPortalPage({
               )}
               <span>{totalKevs}</span>
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">Monitored every 6 hours vs. CISA KEV</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Actively exploited CISA KEV triggers (checked every 6h)
+            </p>
           </div>
         </div>
       </header>
