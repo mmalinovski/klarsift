@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { generateInviteToken, getSessionContext, supaJson } from "@/lib/cloud-auth";
+import {
+  assertSameOrigin,
+  canManageOrg,
+  generateInviteToken,
+  getSessionContext,
+  supaJson,
+} from "@/lib/cloud-auth";
 
 const InviteSchema = z.object({
   email: z.string().trim().email().max(200).optional(),
@@ -8,8 +14,17 @@ const InviteSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!canManageOrg(ctx.role)) {
+    return NextResponse.json(
+      { error: "Only workspace owners or admins can create team invites." },
+      { status: 403 }
+    );
+  }
 
   const body = await request.json().catch(() => ({}));
   const parsed = InviteSchema.safeParse(body);

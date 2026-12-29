@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionContext, supaJson } from "@/lib/cloud-auth";
+import { assertSameOrigin, getSessionContext, supaJson } from "@/lib/cloud-auth";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const StatusSchema = z.object({
@@ -11,6 +11,9 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 

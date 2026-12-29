@@ -2,7 +2,29 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "vexline_session";
+export const ORG_COOKIE_NAME = "vexline_org";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function canManageOrg(role: "owner" | "admin" | "member"): boolean {
+  return role === "owner" || role === "admin";
+}
+
+/**
+ * Defense-in-depth CSRF Origin check for cookie-authenticated mutating Cloud API routes.
+ */
+export function assertSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // Non-browser / same-origin fetch without Origin header
+  try {
+    const reqUrl = new URL(request.url);
+    const originUrl = new URL(origin);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const expectedHost = (forwardedHost || request.headers.get("host") || reqUrl.host).toLowerCase();
+    return originUrl.host.toLowerCase() === expectedHost;
+  } catch {
+    return false;
+  }
+}
 
 export interface CloudUser {
   id: string;
@@ -165,6 +187,17 @@ export async function setSessionCookie(token: string, expiresAt: string): Promis
   });
 }
 
+export async function setActiveOrgCookie(orgId: string): Promise<void> {
+  const store = await cookies();
+  store.set(ORG_COOKIE_NAME, orgId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 30 * 24 * 60 * 60,
+  });
+}
+
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE_NAME)?.value;
@@ -175,6 +208,13 @@ export async function clearSessionCookie(): Promise<void> {
     }).catch(() => {});
   }
   store.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  store.set(ORG_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -224,10 +264,14 @@ export async function getSessionContext(): Promise<CloudSessionContext | null> {
       .filter((x): x is { org: CloudOrg; role: "owner" | "admin" | "member" } => Boolean(x));
 
     if (resolved.length === 0) return null;
+    const preferredOrgId = store.get(ORG_COOKIE_NAME)?.value;
+    const active =
+      (preferredOrgId ? resolved.find((r) => r.org.id === preferredOrgId) : null) || resolved[0];
+
     return {
       user,
-      org: resolved[0].org,
-      role: resolved[0].role,
+      org: active.org,
+      role: active.role,
       orgs: resolved,
     };
   } catch {

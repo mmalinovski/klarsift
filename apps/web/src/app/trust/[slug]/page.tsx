@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Download, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { InfoTip } from "@/components/InfoTip";
+import { VerifyShaButton } from "@/components/VerifyShaButton";
 import { supaJson } from "@/lib/cloud-auth";
 
 export const dynamic = "force-dynamic";
@@ -236,7 +237,11 @@ export default async function TrustPortalPage({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <VerifyShaButton
+                        url={`/api/trust/${encodeURIComponent(org.slug)}/releases/${rel.id}/download?format=sbom`}
+                        expectedSha256={rel.sbom_sha256}
+                      />
                       <a
                         href={`/api/trust/${encodeURIComponent(org.slug)}/releases/${rel.id}/download?format=sbom`}
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-700 bg-[#090b10] px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-500/50 hover:text-sky-300"

@@ -26,6 +26,7 @@ import {
 import { Spinner } from "./Spinner";
 import { InfoTip } from "./InfoTip";
 import { SelectDropdown, type SelectOption } from "./SelectDropdown";
+import { VerifyShaButton } from "./VerifyShaButton";
 import { useToast } from "./ToastProvider";
 
 interface WorkspaceData {
@@ -43,6 +44,7 @@ interface WorkspaceData {
     trust_portal_headline: string | null;
   };
   role: string;
+  orgs?: Array<{ id: string; name: string; slug: string; role: string }>;
   members: Array<{ id: string; name: string; email: string; role: string; created_at: string }>;
   apiKeys: Array<{
     id: string;
@@ -174,6 +176,20 @@ export function CloudDashboard() {
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
     } catch {
       notify({ variant: "error", title: "Clipboard blocked by browser" });
+    }
+  }
+
+  async function handleSwitchOrg(orgId: string) {
+    const res = await fetch("/api/cloud/orgs/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId }),
+    });
+    if (res.ok) {
+      notify({ variant: "success", title: "Switched workspace" });
+      await loadWorkspace();
+    } else {
+      notify({ variant: "error", title: "Could not switch workspace" });
     }
   }
 
@@ -402,7 +418,24 @@ export function CloudDashboard() {
               {data.org.plan.replace("_", " ")} · {data.projects.length}/{data.org.max_projects} Projects
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-100">{data.org.name}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-100">{data.org.name}</h1>
+            {data.orgs && data.orgs.length > 1 && (
+              <SelectDropdown
+                ariaLabel="Switch active workspace"
+                size="sm"
+                prefix="Workspace:"
+                value={data.org.id}
+                options={data.orgs.map((o) => ({
+                  value: o.id,
+                  label: o.name,
+                  description: o.role,
+                }))}
+                onChange={(orgId) => void handleSwitchOrg(orgId)}
+                className="min-w-[190px]"
+              />
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-slate-400">
             Signed in as <span className="text-slate-200">{data.user.email}</span> · Flat-rate
             team workspace ({data.members.length} member{data.members.length === 1 ? "" : "s"},
@@ -626,6 +659,10 @@ export function CloudDashboard() {
                       </div>
 
                       <div className="flex flex-wrap gap-1.5">
+                        <VerifyShaButton
+                          url={`/api/cloud/releases/${rel.id}/download?format=sbom`}
+                          expectedSha256={rel.sbom_sha256}
+                        />
                         {[
                           { fmt: "sbom", label: "SBOM" },
                           { fmt: "vex", label: "OpenVEX" },

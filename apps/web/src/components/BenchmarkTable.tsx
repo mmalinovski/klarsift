@@ -68,6 +68,29 @@ function rowKey(owner: string, repo: string): string {
   return `${owner.toLowerCase()}/${repo.toLowerCase()}`;
 }
 
+type LangFilter = "all" | "js" | "python" | "go" | "rust" | "java";
+
+function matchesLanguage(stack: string, lang: LangFilter): boolean {
+  if (lang === "all") return true;
+  const s = stack.toLowerCase();
+  if (lang === "python") return s.includes("python");
+  if (lang === "go") return /\bgo\b/.test(s);
+  if (lang === "rust") return s.includes("rust");
+  if (lang === "java") return s.includes("java") || s.includes("kotlin");
+  // JS/TS
+  return (
+    s.includes("ts") ||
+    s.includes("js") ||
+    s.includes("node") ||
+    s.includes("next") ||
+    s.includes("vue") ||
+    s.includes("react") ||
+    s.includes("nest") ||
+    s.includes("svelte") ||
+    s.includes("astro")
+  );
+}
+
 export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[] }) {
   const { notify } = useToast();
   const [rows, setRows] = useState<BenchmarkRowItem[]>(initialRows);
@@ -76,6 +99,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
   const [changedKeys, setChangedKeys] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | RowStatus>("all");
+  const [langFilter, setLangFilter] = useState<LangFilter>("all");
   const [sortBy, setSortBy] = useState<
     "default" | "noise_cut" | "deps" | "reachable" | "status"
   >("default");
@@ -111,10 +135,23 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
     };
   }, [rows]);
 
+  const langCounts = useMemo(
+    () => ({
+      all: rows.length,
+      js: rows.filter((r) => matchesLanguage(r.stack, "js")).length,
+      python: rows.filter((r) => matchesLanguage(r.stack, "python")).length,
+      go: rows.filter((r) => matchesLanguage(r.stack, "go")).length,
+      rust: rows.filter((r) => matchesLanguage(r.stack, "rust")).length,
+      java: rows.filter((r) => matchesLanguage(r.stack, "java")).length,
+    }),
+    [rows]
+  );
+
   const visibleRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (!matchesLanguage(r.stack, langFilter)) return false;
       if (!q) return true;
       return (
         `${r.owner}/${r.repo}`.toLowerCase().includes(q) ||
@@ -153,7 +190,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
       }
       return 0;
     });
-  }, [rows, searchQuery, statusFilter, sortBy]);
+  }, [rows, searchQuery, statusFilter, langFilter, sortBy]);
 
   const flashChanged = useCallback((keys: string[]) => {
     if (keys.length === 0) return;
@@ -630,18 +667,50 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
         </div>
       </search>
 
+      {/* 5-Language Filter Pills */}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Filter by programming language">
+        {(
+          [
+            { id: "all", label: "All Languages" },
+            { id: "js", label: "JS / TS" },
+            { id: "python", label: "Python" },
+            { id: "go", label: "Go" },
+            { id: "rust", label: "Rust" },
+            { id: "java", label: "Java" },
+          ] as const
+        ).map((lang) => {
+          const active = langFilter === lang.id;
+          return (
+            <button
+              key={lang.id}
+              type="button"
+              onClick={() => setLangFilter(active && lang.id !== "all" ? "all" : lang.id)}
+              className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition ${
+                active
+                  ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                  : "border-slate-800 bg-[#10131b] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              }`}
+            >
+              <span>{lang.label}</span>
+              <span className="font-mono text-[11px] opacity-75">({langCounts[lang.id]})</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Empty Search / Filter State */}
       {visibleRows.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-[#10131b] p-8 text-center">
           <p className="text-sm font-medium text-slate-200">No repositories match those filters</p>
           <p className="mt-1 text-xs text-slate-400">
-            Try clearing your search or switching back to all statuses.
+            Try clearing your search or switching back to all statuses and languages.
           </p>
           <button
             type="button"
             onClick={() => {
               setSearchQuery("");
               setStatusFilter("all");
+              setLangFilter("all");
             }}
             className="mt-4 inline-flex min-h-[38px] items-center rounded-lg border border-slate-700 bg-slate-900 px-4 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/50"
           >

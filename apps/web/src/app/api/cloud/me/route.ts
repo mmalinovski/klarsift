@@ -115,6 +115,12 @@ export async function GET() {
           : null,
       },
       role: ctx.role,
+      orgs: ctx.orgs.map((o) => ({
+        id: o.org.id,
+        name: o.org.name,
+        slug: o.org.slug,
+        role: o.role,
+      })),
       members,
       apiKeys: keys,
       projects,

@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSessionContext } from "@/lib/cloud-auth";
+import { assertSameOrigin, canManageOrg, getSessionContext } from "@/lib/cloud-auth";
 import { dispatchAlertNotifications } from "@/lib/kev-watch";
 
 export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!canManageOrg(ctx.role)) {
+    return NextResponse.json(
+      { error: "Only workspace owners or admins can send test alerts." },
+      { status: 403 }
+    );
+  }
 
   if (!ctx.org.slack_webhook_url && ctx.org.alert_emails.length === 0) {
     return NextResponse.json(

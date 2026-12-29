@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionContext, sha256Hex, supaJson } from "@/lib/cloud-auth";
+import {
+  assertSameOrigin,
+  getSessionContext,
+  setActiveOrgCookie,
+  sha256Hex,
+  supaJson,
+} from "@/lib/cloud-auth";
 
 const AcceptSchema = z.object({
   token: z.string().trim().min(10).max(128),
 });
 
 export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
@@ -59,5 +68,6 @@ export async function POST(request: Request) {
     body: JSON.stringify({ accepted_at: new Date().toISOString() }),
   });
 
-  return NextResponse.json({ ok: true });
+  await setActiveOrgCookie(inv.org_id);
+  return NextResponse.json({ ok: true, orgId: inv.org_id });
 }

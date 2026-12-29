@@ -1,14 +1,29 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { generateApiKeyToken, getSessionContext, supaJson } from "@/lib/cloud-auth";
+import {
+  assertSameOrigin,
+  canManageOrg,
+  generateApiKeyToken,
+  getSessionContext,
+  supaJson,
+} from "@/lib/cloud-auth";
 
 const CreateKeySchema = z.object({
   name: z.string().trim().min(1).max(80).default("GitHub Actions CI"),
 });
 
 export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!canManageOrg(ctx.role)) {
+    return NextResponse.json(
+      { error: "Only workspace owners or admins can generate CI API keys." },
+      { status: 403 }
+    );
+  }
 
   const body = await request.json().catch(() => ({}));
   const parsed = CreateKeySchema.safeParse(body);

@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
-import { getSessionContext } from "@/lib/cloud-auth";
+import { assertSameOrigin, getSessionContext } from "@/lib/cloud-auth";
 import { runKevWatchSweep } from "@/lib/kev-watch";
 
 export async function POST(request: Request) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ctx = await getSessionContext();
   if (!ctx) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 

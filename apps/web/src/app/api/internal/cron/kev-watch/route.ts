@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { supaJson } from "@/lib/cloud-auth";
 import { runKevWatchSweep } from "@/lib/kev-watch";
 
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -23,6 +24,20 @@ export async function POST(request: Request) {
 
   try {
     const summary = await runKevWatchSweep();
+
+    // Best-effort DB hygiene: prune expired sessions & stale 'running' scan markers (> 15 min old)
+    const nowIso = new Date().toISOString();
+    const staleCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    await Promise.all([
+      supaJson(`vexline_sessions?expires_at=lt.${encodeURIComponent(nowIso)}`, {
+        method: "DELETE",
+      }).catch(() => {}),
+      supaJson(
+        `vexline_scans?status=eq.running&created_at=lt.${encodeURIComponent(staleCutoff)}`,
+        { method: "DELETE" }
+      ).catch(() => {}),
+    ]);
+
     return NextResponse.json({ ok: true, ...summary });
   } catch (err) {
     console.error("Global KEV watch cron error:", err);
