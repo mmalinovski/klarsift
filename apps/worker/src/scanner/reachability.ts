@@ -11,6 +11,7 @@ import {
 } from "./python-reachability.js";
 import {
   findGoModuleImportLoc,
+  findGoModuleSymbolCalls,
   normalizeRustCrate,
   scanGoCodebase,
   scanRustCodebase,
@@ -248,6 +249,8 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
                   if (!el.isTypeOnly) {
                     hasRuntimeBinding = true;
                     localBindingToPkg.set(el.name.text, pkg);
+                    const origName = el.propertyName ? el.propertyName.text : el.name.text;
+                    pushUnique(symbolCalls, pkg, `${origName} [import] @ ${relFile}:${line + 1}`, 16);
                   }
                 }
               }
@@ -289,14 +292,20 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
           const pkg = localBindingToPkg.get(node.expression.expression.text);
           if (pkg) {
             const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-            pushUnique(symbolCalls, pkg, `${pkg}.${node.expression.name.text}() @ ${relFile}:${line + 1}`);
+            pushUnique(symbolCalls, pkg, `${pkg}.${node.expression.name.text}() @ ${relFile}:${line + 1}`, 16);
           }
         } else if (ts.isIdentifier(node.expression)) {
           const pkg = localBindingToPkg.get(node.expression.text);
           if (pkg) {
             const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-            pushUnique(symbolCalls, pkg, `${node.expression.text}() [${pkg}] @ ${relFile}:${line + 1}`);
+            pushUnique(symbolCalls, pkg, `${node.expression.text}() [${pkg}] @ ${relFile}:${line + 1}`, 16);
           }
+        }
+      } else if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+        const pkg = localBindingToPkg.get(node.expression.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          pushUnique(symbolCalls, pkg, `${pkg}.${node.name.text} @ ${relFile}:${line + 1}`, 16);
         }
       }
       ts.forEachChild(node, visit);
@@ -422,6 +431,9 @@ export function analyzeTypeScriptReachability(repoDir: string, bom: RawCdxBom): 
     const loc = findGoModuleImportLoc(compName, goScan.runtimeImportPaths);
     if (loc) {
       pushUnique(runtimeImports, compName, loc);
+      for (const symCall of findGoModuleSymbolCalls(compName, goScan.symbolCallsByImportPath)) {
+        pushUnique(symbolCalls, compName, symCall, 16);
+      }
       if (!reachableRefs.has(ref)) {
         reachableRefs.add(ref);
         reachableReason.set(ref, `Direct Go import at ${loc}`);

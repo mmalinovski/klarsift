@@ -116,6 +116,7 @@ export interface GoReachabilityScan {
   indirectModules: Set<string>;
   testOnlyModules: Set<string>;
   runtimeImportPaths: Map<string, string[]>;
+  symbolCallsByImportPath: Map<string, string[]>;
 }
 
 export function scanGoCodebase(repoDir: string): GoReachabilityScan {
@@ -123,6 +124,7 @@ export function scanGoCodebase(repoDir: string): GoReachabilityScan {
   const indirectModules = new Set<string>();
   const testOnlyModules = new Set<string>();
   const runtimeImportPaths = new Map<string, string[]>();
+  const symbolCallsByImportPath = new Map<string, string[]>();
   let dynamicImportExpressions = 0;
 
   // 1. Parse go.mod files (root + sub-modules)
@@ -176,12 +178,21 @@ export function scanGoCodebase(repoDir: string): GoReachabilityScan {
     (n) => n.endsWith(".go") && !n.endsWith("_test.go")
   );
 
-  const pushUnique = (key: string, loc: string) => {
-    const arr = runtimeImportPaths.get(key) || [];
-    if (arr.length < 8 && !arr.includes(loc)) {
+  const pushUnique = (map: Map<string, string[]>, key: string, loc: string) => {
+    const arr = map.get(key) || [];
+    if (arr.length < 12 && !arr.includes(loc)) {
       arr.push(loc);
-      runtimeImportPaths.set(key, arr);
+      map.set(key, arr);
     }
+  };
+
+  const defaultGoAlias = (impPath: string): string => {
+    const segs = impPath.split("/").filter(Boolean);
+    let last = segs[segs.length - 1] || "";
+    if (/^v\d+$/.test(last) && segs.length >= 2) {
+      last = segs[segs.length - 2];
+    }
+    return last.replace(/^go-/, "").replace(/[^A-Za-z0-9_]/g, "");
   };
 
   for (const fp of goFiles) {
@@ -194,6 +205,7 @@ export function scanGoCodebase(repoDir: string): GoReachabilityScan {
     const rel = path.relative(repoDir, fp);
     const cleaned = stripCStyleComments(raw);
     const lines = cleaned.split(/\r?\n/);
+    const fileAliases = new Map<string, string>();
 
     let inImportBlock = false;
     for (let i = 0; i < lines.length; i++) {
@@ -213,16 +225,35 @@ export function scanGoCodebase(repoDir: string): GoReachabilityScan {
           inImportBlock = false;
           continue;
         }
-        const m = line.match(/"([^"]+)"/);
-        if (m && m[1].includes(".")) {
-          pushUnique(m[1], `${rel}:${i + 1}`);
+        const m = line.match(/^(?:([A-Za-z0-9_.]+)\s+)?"([^"]+)"/);
+        if (m && m[2].includes(".")) {
+          const alias = m[1] && m[1] !== "_" && m[1] !== "." ? m[1] : defaultGoAlias(m[2]);
+          if (alias) fileAliases.set(alias, m[2]);
+          pushUnique(runtimeImportPaths, m[2], `${rel}:${i + 1}`);
         }
         continue;
       }
 
-      const single = line.match(/^import\s+(?:[A-Za-z0-9_.]+\s+)?"([^"]+)"/);
-      if (single && single[1].includes(".")) {
-        pushUnique(single[1], `${rel}:${i + 1}`);
+      const single = line.match(/^import\s+(?:([A-Za-z0-9_.]+)\s+)?"([^"]+)"/);
+      if (single && single[2].includes(".")) {
+        const alias = single[1] && single[1] !== "_" && single[1] !== "." ? single[1] : defaultGoAlias(single[2]);
+        if (alias) fileAliases.set(alias, single[2]);
+        pushUnique(runtimeImportPaths, single[2], `${rel}:${i + 1}`);
+        continue;
+      }
+
+      // Capture qualified Go symbol calls like gin.Default(), jwt.Parse(), etc.
+      if (fileAliases.size > 0) {
+        for (const callMatch of line.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\.([A-Z][A-Za-z0-9_]*)\b/g)) {
+          const impPath = fileAliases.get(callMatch[1]);
+          if (impPath) {
+            pushUnique(
+              symbolCallsByImportPath,
+              impPath,
+              `${callMatch[1]}.${callMatch[2]}() @ ${rel}:${i + 1}`
+            );
+          }
+        }
       }
     }
   }
@@ -234,7 +265,26 @@ export function scanGoCodebase(repoDir: string): GoReachabilityScan {
     indirectModules,
     testOnlyModules,
     runtimeImportPaths,
+    symbolCallsByImportPath,
   };
+}
+
+export function findGoModuleSymbolCalls(
+  moduleName: string,
+  symbolCallsByImportPath: Map<string, string[]>
+): string[] {
+  const out: string[] = [];
+  const exact = symbolCallsByImportPath.get(moduleName);
+  if (exact) out.push(...exact);
+  const prefix = `${moduleName}/`;
+  for (const [impPath, calls] of symbolCallsByImportPath.entries()) {
+    if (impPath.startsWith(prefix)) {
+      for (const c of calls) {
+        if (out.length < 12 && !out.includes(c)) out.push(c);
+      }
+    }
+  }
+  return out;
 }
 
 /**

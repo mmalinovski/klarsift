@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
-import type {
-  PackageFinding,
-  ReachabilityTier,
-  SbomComponentSummary,
-  ScanPayload,
-  ScanReport,
-  VexJustification,
+import {
+  evaluateSymbolReachability,
+  type PackageFinding,
+  type ReachabilityTier,
+  type SbomComponentSummary,
+  type ScanPayload,
+  type ScanReport,
+  type VexJustification,
 } from "@vexline/shared";
 import { safeShallowClone } from "./clone.js";
 import { generateBsiSbom } from "./sbom.js";
@@ -133,6 +134,29 @@ export async function runFullRepoScan(owner: string, repo: string): Promise<Scan
         prunedVulnCount += vulns.length;
       }
 
+      const evidenceLocations =
+        reach.runtimeImports.get(name) || reach.typeOnlyImports.get(name) || [];
+      const sampleCalls = reach.symbolCalls.get(name) || [];
+      const isDirectImport = (reach.runtimeImports.get(name)?.length || 0) > 0;
+
+      const enrichedVulns =
+        tier === "reachable"
+          ? vulns.map((v) => {
+              if (!v.vulnerableSymbols || v.vulnerableSymbols.length === 0) return v;
+              const sym = evaluateSymbolReachability({
+                vulnerableSymbols: v.vulnerableSymbols,
+                isDirectImport,
+                sampleCalls,
+                hasDynamicImports: reach.dynamicImportExpressions > 0,
+              });
+              return {
+                ...v,
+                symbolMatchStatus: sym.symbolMatchStatus,
+                ...(sym.matchedSymbols.length > 0 ? { matchedSymbols: sym.matchedSymbols } : {}),
+              };
+            })
+          : vulns;
+
       findings.push({
         packageName: name,
         version,
@@ -141,9 +165,9 @@ export async function runFullRepoScan(owner: string, repo: string): Promise<Scan
         vexStatus,
         vexJustification,
         reason,
-        evidenceLocations: reach.runtimeImports.get(name) || reach.typeOnlyImports.get(name) || [],
-        sampleCalls: reach.symbolCalls.get(name) || [],
-        vulnerabilities: vulns,
+        evidenceLocations,
+        sampleCalls,
+        vulnerabilities: enrichedVulns,
       });
     }
 

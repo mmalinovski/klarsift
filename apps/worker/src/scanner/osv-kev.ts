@@ -1,4 +1,4 @@
-import type { VulnerabilityEntry } from "@vexline/shared";
+import { CURATED_CVE_SYMBOLS, type VulnerabilityEntry } from "@vexline/shared";
 import type { RawCdxComponent } from "./sbom.js";
 
 let cachedKevSet: Set<string> | null = null;
@@ -12,7 +12,34 @@ interface OsvDetail {
   database_specific?: { severity?: string };
   affected?: Array<{
     ranges?: Array<{ events?: Array<{ fixed?: string }> }>;
+    ecosystem_specific?: {
+      imports?: Array<{ path?: string; symbols?: string[] }>;
+      functions?: string[];
+      symbols?: string[];
+    };
   }>;
+}
+
+function extractVulnerableSymbols(detail: OsvDetail | undefined, cveId: string | null, id: string): string[] {
+  const syms = new Set<string>();
+  for (const aff of detail?.affected || []) {
+    for (const imp of aff.ecosystem_specific?.imports || []) {
+      for (const s of imp.symbols || []) {
+        if (s && s.trim()) syms.add(s.trim());
+      }
+    }
+    for (const fn of aff.ecosystem_specific?.functions || []) {
+      if (fn && fn.trim()) syms.add(fn.trim());
+    }
+    for (const s of aff.ecosystem_specific?.symbols || []) {
+      if (s && s.trim()) syms.add(s.trim());
+    }
+  }
+  const curated = (cveId && CURATED_CVE_SYMBOLS[cveId]) || CURATED_CVE_SYMBOLS[id];
+  if (curated) {
+    for (const s of curated) syms.add(s);
+  }
+  return Array.from(syms).slice(0, 20);
 }
 
 // 6-hour in-memory cache of OSV vulnerability details (dramatically speeds up scans & avoids caps)
@@ -161,6 +188,8 @@ export async function queryOsvAndKev(
         if (fixedVersion) break;
       }
 
+      const vulnerableSymbols = extractVulnerableSymbols(detail, cveId, id);
+
       return {
         id,
         aliases,
@@ -169,6 +198,7 @@ export async function queryOsvAndKev(
         severity: normalizeSeverity(detail?.database_specific?.severity),
         isKev,
         fixedVersion,
+        ...(vulnerableSymbols.length > 0 ? { vulnerableSymbols } : {}),
       };
     });
 

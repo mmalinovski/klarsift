@@ -385,3 +385,59 @@ test("CLI --redact-paths hashes confidential filenames in reports and Annex VII 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test("Symbol-level CVE reachability distinguishes safe named imports from vulnerable function calls", async () => {
+  const { evaluateSymbolReachability } = await import("../packages/shared/dist/index.js");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-sym-test-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "package.json"),
+      JSON.stringify({ name: "sym-demo", version: "1.0.0", dependencies: { lodash: "4.17.20" } })
+    );
+    fs.mkdirSync(path.join(tmpDir, "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "safe.ts"),
+      `import { debounce } from "lodash";\nexport const run = debounce(() => {}, 100);\n`
+    );
+
+    const bom = {
+      bomFormat: "CycloneDX",
+      specVersion: "1.7",
+      components: [{ "bom-ref": "pkg:npm/lodash@4.17.20", name: "lodash", version: "4.17.20", purl: "pkg:npm/lodash@4.17.20" }],
+      dependencies: [],
+    };
+
+    const reach = analyzeTypeScriptReachability(tmpDir, bom);
+    const lodashCalls = reach.symbolCalls.get("lodash") || [];
+    assert.ok(lodashCalls.some((c) => c.includes("debounce")), "Should capture debounce symbol");
+
+    // CVE-2021-23337 only affects lodash.template(), NOT debounce()
+    const safeEval = evaluateSymbolReachability({
+      vulnerableSymbols: ["template"],
+      isDirectImport: true,
+      sampleCalls: lodashCalls,
+      hasDynamicImports: reach.dynamicImportExpressions > 0,
+    });
+    assert.equal(safeEval.symbolMatchStatus, "not_directly_called");
+
+    // Now add a call to template() and verify confirmed_called
+    fs.writeFileSync(
+      path.join(tmpDir, "src", "vuln.ts"),
+      `import _ from "lodash";\nexport const render = (s: string) => _.template(s)({});\n`
+    );
+    const reach2 = analyzeTypeScriptReachability(tmpDir, bom);
+    const lodashCalls2 = reach2.symbolCalls.get("lodash") || [];
+    const vulnEval = evaluateSymbolReachability({
+      vulnerableSymbols: ["template"],
+      isDirectImport: true,
+      sampleCalls: lodashCalls2,
+      hasDynamicImports: reach2.dynamicImportExpressions > 0,
+    });
+    assert.equal(vulnEval.symbolMatchStatus, "confirmed_called");
+    assert.ok(vulnEval.matchedSymbols.some((s) => s.includes("template")));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

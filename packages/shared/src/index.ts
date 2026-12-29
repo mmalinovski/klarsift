@@ -45,6 +45,13 @@ export const VexJustificationSchema = z.enum([
 ]);
 export type VexJustification = z.infer<typeof VexJustificationSchema>;
 
+export const SymbolMatchStatusSchema = z.enum([
+  "confirmed_called",
+  "not_directly_called",
+  "unknown",
+]);
+export type SymbolMatchStatus = z.infer<typeof SymbolMatchStatusSchema>;
+
 export const VulnerabilityEntrySchema = z.object({
   id: z.string(),
   aliases: z.array(z.string()),
@@ -53,8 +60,93 @@ export const VulnerabilityEntrySchema = z.object({
   severity: z.enum(["CRITICAL", "HIGH", "MODERATE", "LOW", "UNKNOWN"]),
   isKev: z.boolean(),
   fixedVersion: z.string().nullable(),
+  vulnerableSymbols: z.array(z.string()).optional(),
+  symbolMatchStatus: SymbolMatchStatusSchema.optional(),
+  matchedSymbols: z.array(z.string()).optional(),
 });
 export type VulnerabilityEntry = z.infer<typeof VulnerabilityEntrySchema>;
+
+/**
+ * Curated vulnerable function/symbol table for high-profile JS/TS & Python CVEs
+ * where OSV does not always include ecosystem_specific.imports[].symbols.
+ */
+export const CURATED_CVE_SYMBOLS: Record<string, string[]> = {
+  "CVE-2021-23337": ["template"],
+  "CVE-2020-8203": ["zipObjectDeep"],
+  "CVE-2019-10744": ["defaultsDeep"],
+  "CVE-2020-28500": ["trim", "trimEnd", "toNumber"],
+  "CVE-2022-23529": ["verify"],
+  "CVE-2022-23540": ["verify"],
+  "CVE-2022-23541": ["verify"],
+  "CVE-2020-7660": ["serialize"],
+  "CVE-2024-4067": ["micromatch", "isMatch", "matcher"],
+  "CVE-2024-21538": ["argument", "braceExpand"],
+  "CVE-2023-26136": ["setCookie", "setCookieSync"],
+  "CVE-2020-14343": ["load", "full_load", "unsafe_load"],
+  "CVE-2024-22195": ["xmlattr"],
+  "CVE-2024-34064": ["xmlattr"],
+  "CVE-2023-45857": ["create", "get", "post", "put", "delete", "request"],
+  "CVE-2024-39338": ["get", "post", "request", "create"],
+  "CVE-2024-45296": ["pathToRegexp", "match", "parse"],
+  "CVE-2024-45801": ["sanitize"],
+  "CVE-2025-27789": ["transform", "transformSync", "transformAsync"],
+  "CVE-2024-47764": ["parse"],
+  "CVE-2023-54404": ["array", "string", "set", "map"],
+};
+
+function normalizeSymbolLeaf(sym: string): string {
+  // Handle Go receiver notation e.g. "(*Engine).Run" or "Context.Bind" -> "Run" / "Bind"
+  const cleaned = sym.trim().replace(/\([^)]*\)\./g, "").replace(/^.*\./, "").replace(/^.*::/, "");
+  return cleaned.replace(/[^A-Za-z0-9_$]/g, "");
+}
+
+function extractObservedSymbolNames(sampleCalls: string[]): Array<{ leaf: string; raw: string }> {
+  const out: Array<{ leaf: string; raw: string }> = [];
+  for (const entry of sampleCalls) {
+    // Formats: "pkg.fn() @ file:line", "fn() [pkg] @ file:line", "fn [import] @ file:line", "crate::fn @ file:line"
+    const head = entry.split(" @ ")[0]?.trim() || "";
+    const withoutTag = head.replace(/\s*\[[^\]]+\]\s*$/, "").replace(/\(\)$/, "").trim();
+    const leaf = normalizeSymbolLeaf(withoutTag);
+    if (leaf) {
+      out.push({ leaf, raw: entry });
+    }
+  }
+  return out;
+}
+
+export function evaluateSymbolReachability(params: {
+  vulnerableSymbols: string[];
+  isDirectImport: boolean;
+  sampleCalls: string[];
+  hasDynamicImports: boolean;
+}): { symbolMatchStatus: SymbolMatchStatus; matchedSymbols: string[] } {
+  const vulnLeaves = Array.from(
+    new Set(params.vulnerableSymbols.map(normalizeSymbolLeaf).filter((s) => s.length >= 2))
+  );
+  if (vulnLeaves.length === 0) {
+    return { symbolMatchStatus: "unknown", matchedSymbols: [] };
+  }
+
+  const observed = extractObservedSymbolNames(params.sampleCalls);
+  const matched: string[] = [];
+  for (const obs of observed) {
+    if (vulnLeaves.includes(obs.leaf)) {
+      if (!matched.includes(obs.raw)) matched.push(obs.raw);
+    }
+  }
+
+  if (matched.length > 0) {
+    return { symbolMatchStatus: "confirmed_called", matchedSymbols: matched.slice(0, 6) };
+  }
+
+  // Only emit "not_directly_called" when package is directly imported with visible symbols
+  // and no dynamic imports obscure static resolution.
+  if (params.isDirectImport && observed.length > 0 && !params.hasDynamicImports) {
+    return { symbolMatchStatus: "not_directly_called", matchedSymbols: [] };
+  }
+
+  return { symbolMatchStatus: "unknown", matchedSymbols: [] };
+}
 
 export const PackageFindingSchema = z.object({
   packageName: z.string(),

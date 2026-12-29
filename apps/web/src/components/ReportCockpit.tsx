@@ -1051,6 +1051,23 @@ function FindingList({
                         CISA KEV · 24h ENISA
                       </span>
                     )}
+                    {v.symbolMatchStatus === "confirmed_called" && (
+                      <span
+                        title={`Vulnerable symbol directly referenced: ${(v.matchedSymbols || []).join(", ")}`}
+                        className="rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-200"
+                      >
+                        Fn Called:{" "}
+                        {(v.matchedSymbols?.[0] || v.vulnerableSymbols?.[0] || "").slice(0, 48)}
+                      </span>
+                    )}
+                    {v.symbolMatchStatus === "not_directly_called" && (
+                      <span
+                        title={`Package is imported, but vulnerable function(s) (${(v.vulnerableSymbols || []).join(", ")}) were not directly referenced in your source files.`}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300"
+                      >
+                        Fn Not Directly Called ({(v.vulnerableSymbols || []).slice(0, 2).join(", ")})
+                      </span>
+                    )}
                     {v.summary && <span className="text-slate-400">{v.summary}</span>}
                   </div>
                   {v.fixedVersion && (

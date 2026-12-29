@@ -14,6 +14,7 @@ import {
 } from "./python-reachability.js";
 import {
   findGoModuleImportLoc,
+  findGoModuleSymbolCalls,
   normalizeRustCrate,
   scanGoCodebase,
   scanRustCodebase,
@@ -368,6 +369,8 @@ export async function scanLocalDirectory(
                   if (!el.isTypeOnly) {
                     hasRt = true;
                     localMap.set(el.name.text, pkg);
+                    const origName = el.propertyName ? el.propertyName.text : el.name.text;
+                    pushUnique(symbolCalls, pkg, `${origName} [import] @ ${rel}:${line + 1}`);
                   }
                 }
               }
@@ -399,6 +402,18 @@ export async function scanLocalDirectory(
             const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
             pushUnique(symbolCalls, pkg, `${pkg}.${node.expression.name.text}() @ ${rel}:${line + 1}`);
           }
+        } else if (ts.isIdentifier(node.expression)) {
+          const pkg = localMap.get(node.expression.text);
+          if (pkg) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            pushUnique(symbolCalls, pkg, `${node.expression.text}() [${pkg}] @ ${rel}:${line + 1}`);
+          }
+        }
+      } else if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+        const pkg = localMap.get(node.expression.text);
+        if (pkg) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+          pushUnique(symbolCalls, pkg, `${pkg}.${node.name.text} @ ${rel}:${line + 1}`);
         }
       }
       ts.forEachChild(node, visit);
@@ -508,6 +523,9 @@ export async function scanLocalDirectory(
     const loc = findGoModuleImportLoc(compName, goScan.runtimeImportPaths);
     if (loc) {
       pushUnique(runtimeImports, compName, loc);
+      for (const symCall of findGoModuleSymbolCalls(compName, goScan.symbolCallsByImportPath)) {
+        pushUnique(symbolCalls, compName, symCall);
+      }
       if (!reachableRefs.has(ref)) {
         reachableRefs.add(ref);
         reachableReason.set(ref, `Direct Go import at ${loc}`);
@@ -558,7 +576,16 @@ export async function scanLocalDirectory(
   }
 
   let kevSet = new Set<string>();
-  const detailMap = new Map<string, { aliases?: string[]; summary?: string; severity?: string; fixedVersion?: string | null }>();
+  const detailMap = new Map<
+    string,
+    {
+      aliases?: string[];
+      summary?: string;
+      severity?: string;
+      fixedVersion?: string | null;
+      vulnerableSymbols?: string[];
+    }
+  >();
 
   if (!options.offline) {
     const kevSetPromise = fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { signal: AbortSignal.timeout(10_000) })
@@ -604,22 +631,38 @@ export async function scanLocalDirectory(
               aliases?: string[];
               summary?: string;
               database_specific?: { severity?: string };
-              affected?: Array<{ ranges?: Array<{ events?: Array<{ fixed?: string }> }> }>;
+              affected?: Array<{
+                ranges?: Array<{ events?: Array<{ fixed?: string }> }>;
+                ecosystem_specific?: {
+                  imports?: Array<{ symbols?: string[] }>;
+                  functions?: string[];
+                  symbols?: string[];
+                };
+              }>;
             };
             let fixedVersion: string | null = null;
+            const vulnSyms = new Set<string>();
             for (const a of d.affected || []) {
+              for (const imp of a.ecosystem_specific?.imports || []) {
+                for (const s of imp.symbols || []) if (s) vulnSyms.add(s);
+              }
+              for (const fn of a.ecosystem_specific?.functions || []) if (fn) vulnSyms.add(fn);
+              for (const s of a.ecosystem_specific?.symbols || []) if (s) vulnSyms.add(s);
               for (const rng of a.ranges || []) {
                 for (const ev of rng.events || []) {
-                  if (ev.fixed) {
+                  if (ev.fixed && !fixedVersion) {
                     fixedVersion = ev.fixed;
-                    break;
                   }
                 }
-                if (fixedVersion) break;
               }
-              if (fixedVersion) break;
             }
-            detailMap.set(id, { aliases: d.aliases, summary: d.summary, severity: d.database_specific?.severity, fixedVersion });
+            detailMap.set(id, {
+              aliases: d.aliases,
+              summary: d.summary,
+              severity: d.database_specific?.severity,
+              fixedVersion,
+              vulnerableSymbols: Array.from(vulnSyms).slice(0, 20),
+            });
           } catch {
             // ignore
           }
@@ -650,6 +693,19 @@ export async function scanLocalDirectory(
     if (isReach) reachableComponents++;
 
     const rawIds = rawMatches.get(purl) || [];
+    const pkgSampleCalls = symbolCalls.get(name) || [];
+    const isDirectImp = (runtimeImports.get(name)?.length || 0) > 0;
+    const observedLeaves = pkgSampleCalls
+      .map((entry) => {
+        const head = entry.split(" @ ")[0]?.trim() || "";
+        const noTag = head.replace(/\s*\[[^\]]+\]\s*$/, "").replace(/\(\)$/, "").trim();
+        return {
+          leaf: noTag.replace(/\([^)]*\)\./g, "").replace(/^.*\./, "").replace(/^.*::/, "").replace(/[^A-Za-z0-9_$]/g, ""),
+          raw: entry,
+        };
+      })
+      .filter((x) => x.leaf.length >= 2);
+
     const vulns: VulnerabilityEntry[] = rawIds.map((id) => {
       const det = detailMap.get(id);
       const aliases = det?.aliases || [];
@@ -657,6 +713,25 @@ export async function scanLocalDirectory(
       const sevRaw = (det?.severity || "").toUpperCase();
       const severity: VulnerabilityEntry["severity"] =
         sevRaw === "CRITICAL" ? "CRITICAL" : sevRaw === "HIGH" ? "HIGH" : sevRaw === "MODERATE" || sevRaw === "MEDIUM" ? "MODERATE" : sevRaw === "LOW" ? "LOW" : "UNKNOWN";
+      const vulnerableSymbols = det?.vulnerableSymbols || [];
+      let symbolMatchStatus: VulnerabilityEntry["symbolMatchStatus"];
+      let matchedSymbols: string[] | undefined;
+
+      if (isReach && vulnerableSymbols.length > 0) {
+        const vulnLeaves = vulnerableSymbols
+          .map((s) => s.trim().replace(/\([^)]*\)\./g, "").replace(/^.*\./, "").replace(/^.*::/, "").replace(/[^A-Za-z0-9_$]/g, ""))
+          .filter((s) => s.length >= 2);
+        const hits = observedLeaves.filter((o) => vulnLeaves.includes(o.leaf)).map((o) => o.raw);
+        if (hits.length > 0) {
+          symbolMatchStatus = "confirmed_called";
+          matchedSymbols = Array.from(new Set(hits)).slice(0, 6);
+        } else if (isDirectImp && observedLeaves.length > 0 && dynamicImportExpressions === 0) {
+          symbolMatchStatus = "not_directly_called";
+        } else {
+          symbolMatchStatus = "unknown";
+        }
+      }
+
       return {
         id,
         aliases,
@@ -665,6 +740,9 @@ export async function scanLocalDirectory(
         severity,
         isKev: Boolean((cveId && kevSet.has(cveId)) || kevSet.has(id)),
         fixedVersion: det?.fixedVersion || null,
+        ...(vulnerableSymbols.length > 0 ? { vulnerableSymbols } : {}),
+        ...(symbolMatchStatus ? { symbolMatchStatus } : {}),
+        ...(matchedSymbols ? { matchedSymbols } : {}),
       };
     });
 

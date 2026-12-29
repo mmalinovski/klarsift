@@ -9,6 +9,8 @@ export type VexJustification =
   | "vulnerable_code_not_present"
   | "vulnerable_code_not_in_execute_path";
 
+export type SymbolMatchStatus = "confirmed_called" | "not_directly_called" | "unknown";
+
 export interface VulnerabilityEntry {
   id: string;
   aliases: string[];
@@ -17,6 +19,9 @@ export interface VulnerabilityEntry {
   severity: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | "UNKNOWN";
   isKev: boolean;
   fixedVersion: string | null;
+  vulnerableSymbols?: string[];
+  symbolMatchStatus?: SymbolMatchStatus;
+  matchedSymbols?: string[];
 }
 
 export interface PackageFinding {
