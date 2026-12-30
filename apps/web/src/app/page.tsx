@@ -64,6 +64,116 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Live Proof from 115 Benchmarked Repos */}
+      <section aria-labelledby="live-proof-heading" className="space-y-4">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-wider text-emerald-400">
+              Verified Live Proof · 115 Self-Hosted Repos · 5 Languages
+            </p>
+            <h2 id="live-proof-heading" className="mt-1 text-lg font-semibold text-slate-100">
+              89% of raw 24h CISA KEV alarms proved unreachable — inspect real reports
+            </h2>
+          </div>
+          <Link
+            href="/benchmark"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-sky-300 hover:underline"
+          >
+            <span>Explore all 115 repos</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* 3 Real Verified One-Click Showcase Cards */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Link
+            href="/report/pocketbase/pocketbase"
+            className="group flex flex-col justify-between rounded-xl border border-slate-800 bg-[#10131b] p-5 transition hover:border-sky-500/60"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold text-slate-100 group-hover:text-sky-300">
+                  pocketbase/pocketbase
+                </span>
+                <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-300">
+                  Go · Symbol Proof
+                </span>
+              </div>
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
+                Isolates exact vulnerable call{" "}
+                <code className="rounded bg-rose-500/15 px-1 py-0.5 font-mono text-[11px] text-rose-300">
+                  html.Parse()
+                </code>{" "}
+                in <code className="font-mono text-slate-300">golang.org/x/net</code> while proving
+                3 sibling CVEs aren’t directly called.
+              </p>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs">
+              <span className="font-mono text-emerald-400">14 raw → 6 real alerts</span>
+              <span className="inline-flex items-center gap-1 font-medium text-sky-300 group-hover:translate-x-0.5 transition-transform">
+                <span>Open report</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            href="/report/kestra-io/kestra"
+            className="group flex flex-col justify-between rounded-xl border border-slate-800 bg-[#10131b] p-5 transition hover:border-sky-500/60"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold text-slate-100 group-hover:text-sky-300">
+                  kestra-io/kestra
+                </span>
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-300">
+                  Java · 96% Noise Cut
+                </span>
+              </div>
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
+                Parsed <strong className="text-slate-200">2,818 source files</strong> and{" "}
+                <strong className="text-slate-200">1,622 Gradle/Maven deps</strong> with zero build
+                step, separating production imports from test-only scopes.
+              </p>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs">
+              <span className="font-mono text-emerald-400">48 raw → 2 real alerts</span>
+              <span className="inline-flex items-center gap-1 font-medium text-sky-300 group-hover:translate-x-0.5 transition-transform">
+                <span>Open report</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            href="/report/umami-software/umami"
+            className="group flex flex-col justify-between rounded-xl border border-slate-800 bg-[#10131b] p-5 transition hover:border-sky-500/60"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold text-slate-100 group-hover:text-sky-300">
+                  umami-software/umami
+                </span>
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300">
+                  TS · 86% Noise Cut
+                </span>
+              </div>
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
+                Zero-install TypeScript AST pruning drops dev, type-only, and unused transitive
+                chains — exporting CycloneDX 1.7 SBOM + OpenVEX v0.2.0 in seconds.
+              </p>
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs">
+              <span className="font-mono text-emerald-400">14 raw → 2 real alerts</span>
+              <span className="inline-flex items-center gap-1 font-medium text-sky-300 group-hover:translate-x-0.5 transition-transform">
+                <span>Open report</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
+
       {/* 3 Core Differentiators */}
       <section aria-labelledby="pillars-heading" className="space-y-4">
         <div className="text-center sm:text-left">

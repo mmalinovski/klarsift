@@ -1,6 +1,6 @@
 {
   "name": "klarsift",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Zero-install EU Cyber Resilience Act (CRA) reachability, BSI TR-03183-2 CycloneDX 1.7 SBOM, OpenVEX v0.2.0 & Annex VII draft CLI for JS/TS, Python, Go, Rust & Java repositories",
   "type": "module",
   "license": "Apache-2.0",
