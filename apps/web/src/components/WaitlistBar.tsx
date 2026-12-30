@@ -9,7 +9,7 @@ import { useToast } from "./ToastProvider";
 
 interface WaitlistBarProps {
   repoUrl?: string;
-  source: "report" | "scope" | "benchmark" | "home";
+  source: "report" | "scope" | "benchmark" | "home" | "cli";
   headline?: string;
   subtext?: string;
 }

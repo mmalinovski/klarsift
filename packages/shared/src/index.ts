@@ -273,6 +273,7 @@ export const WaitlistRequestSchema = z.object({
       "scope",
       "benchmark",
       "home",
+      "cli",
       "pricing",
       "pricing_starter",
       "pricing_growth",

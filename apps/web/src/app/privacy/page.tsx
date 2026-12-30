@@ -21,8 +21,8 @@ export default function PrivacyPage() {
           Privacy &amp; Cookie Policy
         </h1>
         <p className="text-sm text-slate-400">
-          Last updated: December 26, 2026 · Plain-English summary of what Klarsift collects (almost
-          nothing) and your rights under Regulation (EU) 2016/679 (GDPR).
+          Last updated: December 30, 2026 · Plain-English summary of what Klarsift collects (only
+          what’s strictly necessary) and your rights under Regulation (EU) 2016/679 (GDPR).
         </p>
       </header>
 
@@ -37,11 +37,14 @@ export default function PrivacyPage() {
             <p className="text-xs leading-relaxed text-slate-300">
               Klarsift does <strong>not</strong> set tracking cookies, advertising pixels, or
               third-party analytics scripts (no Google Analytics, Meta Pixel, or cross-site
-              trackers). The only value ever stored in your browser is a single optional{" "}
-              <code className="font-mono text-sky-300">localStorage</code> key (
-              <code className="font-mono text-sky-300">color-scheme</code>) if you manually toggle
-              between Light and Dark mode — strictly functional and exempt under the EU ePrivacy
-              Directive.
+              trackers). On the public scanner, the only value ever stored in your browser is an
+              optional <code className="font-mono text-sky-300">localStorage</code> key (
+              <code className="font-mono text-sky-300">color-scheme</code>) if you toggle Light/Dark
+              mode. If you sign in to <strong>Klarsift Cloud Vault</strong>, we set two strictly
+              necessary <code className="font-mono text-sky-300">HttpOnly; SameSite=Lax; Secure</code>{" "}
+              session cookies (<code className="font-mono text-sky-300">klarsift_session</code> and{" "}
+              <code className="font-mono text-sky-300">klarsift_org</code>) solely to keep you
+              authenticated — exempt from consent banners under EU ePrivacy Directive Art. 5(3).
             </p>
           </div>
         </div>
@@ -98,6 +101,25 @@ export default function PrivacyPage() {
               public benchmark.
             </p>
           </div>
+          <div className="rounded-xl border border-slate-800 bg-[#10131b] p-4">
+            <h3 className="font-semibold text-slate-100">
+              D. Klarsift Cloud Vault (only if you create an account)
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              <strong className="text-slate-300">Data:</strong> Account name, work email, scrypt
+              password hash, workspace configuration, SHA-256 hashed CI API keys, and uploaded SBOM /
+              OpenVEX / Annex VII compliance artifacts (zero proprietary source code is ever
+              uploaded).
+              <br />
+              <strong className="text-slate-300">Purpose &amp; Legal Basis:</strong> Delivering your
+              10-Year Release Vault, 6-hour KEV Watch alerts, and optional Trust Portal (GDPR Art.
+              6(1)(b) performance of a contract).
+              <br />
+              <strong className="text-slate-300">Retention:</strong> Retained while your workspace
+              is active (locked release records enforce 10-year append-only immutability per EU CRA
+              Art. 13.13 unless you request workspace deletion).
+            </p>
+          </div>
         </div>
       </section>
 
@@ -110,6 +132,11 @@ export default function PrivacyPage() {
           Klarsift runs on a minimal set of infrastructure providers:
         </p>
         <ul className="list-disc space-y-1.5 pl-5 text-xs text-slate-400">
+          <li>
+            <strong className="text-slate-200">Cloudflare</strong> — Authoritative DNS for{" "}
+            <code className="font-mono text-slate-300">klarsift.com</code> and edge redirect for{" "}
+            <code className="font-mono text-slate-300">www.klarsift.com</code>.
+          </li>
           <li>
             <strong className="text-slate-200">Railway</strong> — Hosts the web application and
             stateless scanner container (standard HTTPS request handling).

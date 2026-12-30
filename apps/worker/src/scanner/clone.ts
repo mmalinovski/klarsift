@@ -7,6 +7,36 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
+const TEMP_DIR_PREFIXES = ["klarsift-scan-", "vexline-scan-"];
+
+/**
+ * Sweep orphaned scan temp directories older than maxAgeMs so a crash/OOM
+ * can never slowly fill ephemeral container disk on Railway.
+ */
+export function reapStaleTempDirs(maxAgeMs = 30 * 60 * 1000): number {
+  let removed = 0;
+  const tmp = os.tmpdir();
+  const cutoff = Date.now() - maxAgeMs;
+  try {
+    for (const entry of fs.readdirSync(tmp)) {
+      if (!TEMP_DIR_PREFIXES.some((p) => entry.startsWith(p))) continue;
+      const fullPath = path.join(tmp, entry);
+      try {
+        const stat = fs.lstatSync(fullPath);
+        if (stat.isDirectory() && stat.mtimeMs < cutoff) {
+          fs.rmSync(fullPath, { recursive: true, force: true });
+          removed += 1;
+        }
+      } catch {
+        // Ignore racing deletions
+      }
+    }
+  } catch {
+    // Best-effort sweep
+  }
+  return removed;
+}
+
 export interface CloneResult {
   workDir: string;
   repoDir: string;

@@ -59,7 +59,7 @@ export default function HomePage() {
             ·
           </span>
           <Link href="/benchmark" className="text-slate-300 hover:text-sky-300 hover:underline">
-            See 110+ real self-hosted repos benchmarked
+            See 115 real self-hosted repos benchmarked
           </Link>
         </div>
       </section>
@@ -127,8 +127,9 @@ export default function HomePage() {
           <div className="space-y-1.5">
             <div className="font-medium text-slate-200">With Docker Hardened / Chainguard</div>
             <p className="text-xs leading-relaxed text-slate-400">
-              They keep your Linux base container clean. Klarsift covers the 1,000+ npm packages
-              inside your app, proves which bugs are unreachable, and prepares your CRA files.
+              They keep your Linux base container clean. Klarsift covers the hundreds of npm, PyPI,
+              Go, Cargo, and Maven/Gradle packages inside your app, proves which bugs are
+              unreachable, and prepares your CRA files.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -153,7 +154,7 @@ export default function HomePage() {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            Supports JS/TS, Python, Go &amp; Rust (including hybrid monorepos)
+            Supports JS/TS, Python, Go, Rust &amp; Java (including hybrid monorepos)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />

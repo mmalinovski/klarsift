@@ -20,12 +20,20 @@ export async function GET() {
     workerOk = false;
   }
 
+  const supabaseConfigured = Boolean(
+    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  );
+
   // Return 503 when worker is down so Railway healthchecks do not route traffic to a degraded container
   return NextResponse.json(
     {
       ok: workerOk,
+      service: "klarsift",
+      version: "0.5.0",
       web: true,
       worker: workerOk,
+      storage: supabaseConfigured ? "supabase" : "local",
+      uptimeSec: Math.round(process.uptime()),
       activeScans: workerMeta?.activeScans ?? null,
       queuedScans: workerMeta?.queuedScans ?? null,
       timestamp: new Date().toISOString(),

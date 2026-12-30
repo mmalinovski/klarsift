@@ -26,11 +26,14 @@ jobs:
           fail-on-kev: "true"
           upload-artifacts: "true"`;
 
-const CLI_USAGE = `# Scan any local JS/TS, Python, Go, Rust, or hybrid repo (zero install needed)
+const CLI_USAGE = `# Scan any local JS/TS, Python, Go, Rust, Java, or hybrid repo (zero install needed)
 npx klarsift scan .
 
 # Fail CI if a reachable actively exploited bug (24h ENISA trigger) is found
 npx klarsift scan . --out ./cra-bundle --fail-on-kev
+
+# Lock a confidential release into your 10-Year Vault (0% source code uploaded)
+KLARSIFT_API_KEY="ks_live_..." npx klarsift scan . --upload --redact-paths --tag v1.0.0
 
 # Files generated in ./cra-bundle/:
 #   sbom.cdx.json       -> EU-ready CycloneDX 1.7 SBOM with SHA-512 hashes
@@ -87,7 +90,7 @@ export default function CliPage() {
             {[
               "Instant public GitHub repo scanner with no sign-up",
               "BSI TR-03183-2 CycloneDX 1.7 SBOM with SHA-512 hashes",
-              "Zero-install JS/TS & Python reachability + OpenVEX v0.2.0 draft",
+              "Zero-install JS/TS, Python, Go, Rust & Java reachability + OpenVEX v0.2.0",
               "Pre-filled Annex VII Technical File & SECURITY.md templates",
               "CI/CD exploit gate (--fail-on-kev) + GitHub Step Summary",
             ].map((item) => (
@@ -132,10 +135,25 @@ export default function CliPage() {
               </li>
             ))}
           </ul>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <Link
+              href="/cloud"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-300 hover:underline"
+            >
+              <span>Open Cloud Vault</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/pricing"
+              className="text-sm text-slate-400 hover:text-slate-200 hover:underline"
+            >
+              View pricing
+            </Link>
+          </div>
         </div>
       </section>
 
-      <WaitlistBar source="home" />
+      <WaitlistBar source="cli" />
     </div>
   );
 }

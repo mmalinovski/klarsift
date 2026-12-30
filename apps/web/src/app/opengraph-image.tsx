@@ -38,10 +38,19 @@ export default function OpenGraphImage() {
                 fontWeight: 700,
               }}
             >
-              V
+              K
             </div>
             <span style={{ fontSize: "30px", fontWeight: 700, letterSpacing: "-0.02em" }}>
               Klarsift
+            </span>
+            <span
+              style={{
+                fontSize: "18px",
+                color: "#64748b",
+                marginLeft: "4px",
+              }}
+            >
+              klarsift.com
             </span>
           </div>
           <div
@@ -64,16 +73,16 @@ export default function OpenGraphImage() {
             <span style={{ color: "#38bdf8" }}>Klarsift handles your app code.</span>
           </div>
           <div style={{ fontSize: "26px", color: "#94a3b8", lineHeight: 1.4 }}>
-            Zero-install TypeScript AST reachability, BSI TR-03183-2 CycloneDX 1.7 SBOMs,
+            Zero-install JS/TS, Python, Go, Rust &amp; Java reachability, BSI CycloneDX 1.7 SBOMs,
             OpenVEX v0.2.0 drafts, and 24h ENISA KEV alerts in 15 seconds.
           </div>
         </div>
 
         <div style={{ display: "flex", gap: "24px" }}>
           {[
-            { label: "CVE Noise Cut", value: "50–86%", color: "#34d399" },
-            { label: "SBOM Standard", value: "BSI CycloneDX 1.7", color: "#38bdf8" },
-            { label: "Setup Required", value: "0 npm install", color: "#f8fafc" },
+            { label: "KEV False Alarms Cut", value: "89% Pruned", color: "#34d399" },
+            { label: "Languages Supported", value: "5 Stacks · 0 Install", color: "#38bdf8" },
+            { label: "EU CRA Artifacts", value: "SBOM + OpenVEX + ENISA", color: "#f8fafc" },
           ].map((stat) => (
             <div
               key={stat.label}

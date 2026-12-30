@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import Fastify from "fastify";
 import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@klarsift/shared";
+import { reapStaleTempDirs } from "./scanner/clone.js";
 import { runFullRepoScan } from "./scanner/index.js";
 
 const PORT = Number(process.env.WORKER_PORT || 4001);
@@ -9,9 +10,10 @@ const WORKER_API_KEY = process.env.WORKER_API_KEY || "dev-klarsift-local-key";
 
 const MAX_CONCURRENT_SCANS = Math.max(1, Number(process.env.MAX_CONCURRENT_SCANS || 2));
 const MAX_QUEUED_SCANS = Math.max(2, Number(process.env.MAX_QUEUED_SCANS || 8));
+const QUEUE_WAIT_TIMEOUT_MS = Math.max(5_000, Number(process.env.QUEUE_WAIT_TIMEOUT_MS || 45_000));
 
 let activeScans = 0;
-const waitQueue: Array<() => void> = [];
+const waitQueue: Array<{ resolve: () => void; timer: ReturnType<typeof setTimeout> }> = [];
 const inFlightByRepo = new Map<string, Promise<ScanPayload>>();
 
 function timingSafeCompare(a: string, b: string): boolean {
@@ -29,8 +31,19 @@ async function acquireScanSlot(): Promise<void> {
   if (waitQueue.length >= MAX_QUEUED_SCANS) {
     throw new Error("SCANNER_BUSY");
   }
-  await new Promise<void>((resolve) => {
-    waitQueue.push(resolve);
+  await new Promise<void>((resolve, reject) => {
+    const entry = {
+      resolve: () => {
+        clearTimeout(entry.timer);
+        resolve();
+      },
+      timer: setTimeout(() => {
+        const idx = waitQueue.indexOf(entry);
+        if (idx !== -1) waitQueue.splice(idx, 1);
+        reject(new Error("SCANNER_BUSY"));
+      }, QUEUE_WAIT_TIMEOUT_MS),
+    };
+    waitQueue.push(entry);
   });
   activeScans += 1;
 }
@@ -38,7 +51,7 @@ async function acquireScanSlot(): Promise<void> {
 function releaseScanSlot(): void {
   activeScans = Math.max(0, activeScans - 1);
   const next = waitQueue.shift();
-  if (next) next();
+  if (next) next.resolve();
 }
 
 async function runCoalescedScan(owner: string, repo: string): Promise<ScanPayload> {
@@ -104,15 +117,50 @@ app.post("/scan", async (request, reply) => {
     return reply.status(200).send(payload);
   } catch (err) {
     if (err instanceof Error && err.message === "SCANNER_BUSY") {
-      return reply.status(503).send({
-        error: "The scanner is handling heavy traffic right now. Please try again in 15 seconds.",
-      });
+      return reply
+        .status(503)
+        .header("Retry-After", "15")
+        .send({
+          error: "The scanner is handling heavy traffic right now. Please try again in 15 seconds.",
+        });
     }
     request.log.error(err);
     const message = err instanceof Error ? err.message : "Scan failed";
     return reply.status(500).send({ error: message });
   }
 });
+
+// Clean up any orphaned temp clone dirs on boot and every 30 minutes
+const reapedOnBoot = reapStaleTempDirs();
+if (reapedOnBoot > 0) {
+  app.log.info({ reapedOnBoot }, "Cleaned up orphaned scan temp directories on startup");
+}
+const reaperInterval = setInterval(() => {
+  const count = reapStaleTempDirs();
+  if (count > 0) {
+    app.log.info({ reaped: count }, "Cleaned up stale scan temp directories");
+  }
+}, 30 * 60 * 1000);
+reaperInterval.unref();
+
+// Graceful shutdown so Railway container swaps drain in-flight HTTP responses cleanly
+let shuttingDown = false;
+async function gracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearInterval(reaperInterval);
+  app.log.info({ signal }, "Shutting down klarsift-worker gracefully");
+  try {
+    await app.close();
+  } catch (err) {
+    app.log.error(err, "Error closing worker server");
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
 
 app.listen({ port: PORT, host: HOST }).catch((err) => {
   app.log.error(err);

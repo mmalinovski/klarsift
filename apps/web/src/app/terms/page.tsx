@@ -17,8 +17,8 @@ export default function TermsPage() {
           Terms of Use
         </h1>
         <p className="text-sm text-slate-400">
-          Last updated: December 26, 2026 · Plain-English terms for using the Klarsift web scanner,
-          CLI, and GitHub Action.
+          Last updated: December 30, 2026 · Plain-English terms for using the Klarsift web scanner,
+          Cloud Vault, CLI, and GitHub Action.
         </p>
       </header>
 
@@ -49,12 +49,14 @@ export default function TermsPage() {
             1. Static analysis transparency &amp; limitations
           </h2>
           <p>
-            Klarsift analyzes JavaScript and TypeScript imports statically without running untrusted
-            install scripts. Dynamic runtime loading (such as computed{" "}
-            <code className="font-mono text-slate-300">import()</code> or{" "}
-            <code className="font-mono text-slate-300">require()</code> calls, plugins, or custom
-            bundler aliases) may load dependencies that static AST analysis cannot prove reachable
-            or unreachable. Klarsift explicitly surfaces dynamic-import counts so your team can review
+            Klarsift analyzes JavaScript/TypeScript, Python, Go, Rust, and Java/Kotlin imports and
+            symbol calls statically without running untrusted install scripts. Dynamic runtime
+            loading (such as computed <code className="font-mono text-slate-300">import()</code>,{" "}
+            <code className="font-mono text-slate-300">require()</code>,{" "}
+            <code className="font-mono text-slate-300">importlib</code>,{" "}
+            <code className="font-mono text-slate-300">Class.forName()</code>, plugins, or custom
+            bundler aliases) may load dependencies that static analysis cannot prove reachable or
+            unreachable. Klarsift explicitly surfaces dynamic-import counts so your team can review
             drafts before signing off.
           </p>
         </div>

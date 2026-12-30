@@ -8,21 +8,45 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.com"
   ),
-  title: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
+  alternates: {
+    canonical: "/",
+  },
+  title: {
+    default: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
+    template: "%s",
+  },
   description:
-    "Cut ~85% of false-alarm vulnerability alerts across JS/TS, Python, Go, Rust & Java, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
+    "Cut up to 89% of false-alarm vulnerability alerts across JS/TS, Python, Go, Rust & Java, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
   openGraph: {
     type: "website",
     siteName: "Klarsift",
+    url: "https://klarsift.com",
     title: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
     description:
-      "Docker cleans your base OS. Klarsift handles your app code — cut 50–86% of npm CVE noise and export EU CRA compliance files in 15s.",
+      "Docker cleans your base OS. Klarsift handles your app code — cut false-alarm CVE noise across JS/TS, Python, Go, Rust & Java and export EU CRA compliance files in 15s.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Klarsift — EU CRA Reachability & OpenVEX Autopilot",
     description:
-      "Paste any public JS/TS GitHub repo to cut unreachable npm CVE noise and generate EU CRA compliance artifacts in 15 seconds.",
+      "Paste any public JS/TS, Python, Go, Rust, or Java GitHub repo to cut unreachable CVE noise and generate EU CRA compliance artifacts in 15 seconds.",
+  },
+};
+
+const SOFTWARE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Klarsift",
+  applicationCategory: "SecurityApplication",
+  operatingSystem: "Cross-platform",
+  url: "https://klarsift.com",
+  license: "https://www.apache.org/licenses/LICENSE-2.0",
+  description:
+    "Zero-install EU Cyber Resilience Act (CRA) reachability scanner, BSI TR-03183-2 CycloneDX 1.7 SBOM generator, OpenVEX v0.2.0 drafter, and 10-year release vault for JS/TS, Python, Go, Rust & Java.",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "EUR",
   },
 };
 
@@ -34,6 +58,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`,
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(SOFTWARE_JSON_LD),
           }}
         />
       </head>

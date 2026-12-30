@@ -521,3 +521,22 @@ test("Benchmark catalog contains zero duplicate owner/repo entries", () => {
   const unique = new Set(pairs);
   assert.equal(pairs.length, unique.size, "BENCHMARK_REPOS must not contain duplicate repos");
 });
+
+
+test("reapStaleTempDirs removes orphaned scan directories without touching fresh ones", async () => {
+  const { reapStaleTempDirs } = await import("../apps/worker/dist/scanner/clone.js");
+  const staleDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-scan-stale-test-"));
+  const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-scan-fresh-test-"));
+  try {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    fs.utimesSync(staleDir, twoHoursAgo, twoHoursAgo);
+
+    const removed = reapStaleTempDirs(30 * 60 * 1000);
+    assert.ok(removed >= 1, "Should remove at least the stale test directory");
+    assert.equal(fs.existsSync(staleDir), false, "Stale scan dir must be deleted");
+    assert.equal(fs.existsSync(freshDir), true, "Fresh active scan dir must be preserved");
+  } finally {
+    fs.rmSync(staleDir, { recursive: true, force: true });
+    fs.rmSync(freshDir, { recursive: true, force: true });
+  }
+});
