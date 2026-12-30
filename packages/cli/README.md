@@ -1,15 +1,15 @@
 # klarsift
 
-Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for **JavaScript/TypeScript, Python, Go, and Rust** repositories (including hybrid monorepos).
+Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for **JavaScript/TypeScript, Python, Go, Rust, and Java/Kotlin** repositories (including hybrid monorepos).
 
-- **Web Scanner & 100-Repo Live Benchmark:** https://klarsift.up.railway.app
+- **Web Scanner & 115-Repo Live Benchmark:** https://klarsift.up.railway.app
 - **Cloud Beta Pricing:** https://klarsift.up.railway.app/pricing
 - **Source & GitHub Action:** https://github.com/mmalinovski/klarsift
 
 ## Quickstart
 
 ```bash
-# Scan the current JS/TS, Python, Go, or Rust repo (zero install required)
+# Scan the current JS/TS, Python, Go, Rust, or Java repo (zero install required)
 npx klarsift scan .
 
 # Fail CI if a reachable CISA KEV (24h ENISA Article 14 trigger) is detected
