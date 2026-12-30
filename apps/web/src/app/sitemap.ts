@@ -4,7 +4,7 @@ import { BENCHMARK_REPOS } from "@/lib/benchmark-catalog";
 export default function sitemap(): MetadataRoute.Sitemap {
   const base =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-    "https://vexline-production.up.railway.app";
+    "https://klarsift.up.railway.app";
   const now = new Date();
 
   const staticPages: MetadataRoute.Sitemap = [

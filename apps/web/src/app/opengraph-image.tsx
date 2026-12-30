@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "Vexline — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot";
+export const alt = "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot";
 
 export default function OpenGraphImage() {
   return new ImageResponse(
@@ -41,7 +41,7 @@ export default function OpenGraphImage() {
               V
             </div>
             <span style={{ fontSize: "30px", fontWeight: 700, letterSpacing: "-0.02em" }}>
-              Vexline
+              Klarsift
             </span>
           </div>
           <div
@@ -61,7 +61,7 @@ export default function OpenGraphImage() {
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           <div style={{ display: "flex", flexDirection: "column", fontSize: "56px", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.03em" }}>
             <span>Docker cleans your base OS.</span>
-            <span style={{ color: "#38bdf8" }}>Vexline handles your app code.</span>
+            <span style={{ color: "#38bdf8" }}>Klarsift handles your app code.</span>
           </div>
           <div style={{ fontSize: "26px", color: "#94a3b8", lineHeight: 1.4 }}>
             Zero-install TypeScript AST reachability, BSI TR-03183-2 CycloneDX 1.7 SBOMs,

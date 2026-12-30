@@ -14,7 +14,7 @@ const JAVA_SKIP_DIRS = new Set([
   "docs",
   "examples",
   ".github",
-  "vexline-out",
+  "klarsift-out",
 ]);
 
 /**

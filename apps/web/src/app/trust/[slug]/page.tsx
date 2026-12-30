@@ -72,10 +72,10 @@ export async function generateMetadata({
   const { slug } = await params;
   const data = await loadTrustPortal(slug);
   if (!data) {
-    return { title: "Trust Portal Not Found — Vexline" };
+    return { title: "Trust Portal Not Found — Klarsift" };
   }
   return {
-    title: `${data.org.name} — EU CRA Trust Portal · Vexline`,
+    title: `${data.org.name} — EU CRA Trust Portal · Klarsift`,
     description:
       data.org.trust_portal_headline ||
       `Verified CycloneDX 1.7 SBOMs, OpenVEX v0.2.0 disclosures, and 10-year EU Cyber Resilience Act (Regulation 2024/2847) release proofs for ${data.org.name}.`,
@@ -267,7 +267,7 @@ export default async function TrustPortalPage({
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#10131b] px-5 py-4 text-xs text-slate-400">
         <span>
-          Verified by <strong className="text-slate-200">Vexline</strong> Zero-Source-Code EU CRA
+          Verified by <strong className="text-slate-200">Klarsift</strong> Zero-Source-Code EU CRA
           Release Vault.
         </span>
         <Link href="/pricing" className="text-sky-400 hover:underline">

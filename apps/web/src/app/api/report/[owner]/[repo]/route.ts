@@ -5,7 +5,7 @@ import {
   generateSecurityMd,
   generateSecurityTxt,
   parseGitHubRepoInput,
-} from "@vexline/shared";
+} from "@klarsift/shared";
 import { getCachedArtifact, getCachedReport } from "@/lib/store";
 
 function sanitizeFilenameSegment(value: string): string {

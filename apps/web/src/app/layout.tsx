@@ -6,21 +6,21 @@ import { ToastProvider } from "@/components/ToastProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app"
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app"
   ),
-  title: "Vexline — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
+  title: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
   description:
-    "Cut ~85% of false-alarm npm & PyPI vulnerability alerts, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
+    "Cut ~85% of false-alarm vulnerability alerts across JS/TS, Python, Go, Rust & Java, generate EU CRA-ready SBOMs and OpenVEX files, and spot 24-hour ENISA reporting triggers in 15 seconds.",
   openGraph: {
     type: "website",
-    siteName: "Vexline",
-    title: "Vexline — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
+    siteName: "Klarsift",
+    title: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
     description:
-      "Docker cleans your base OS. Vexline handles your app code — cut 50–86% of npm CVE noise and export EU CRA compliance files in 15s.",
+      "Docker cleans your base OS. Klarsift handles your app code — cut 50–86% of npm CVE noise and export EU CRA compliance files in 15s.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vexline — EU CRA Reachability & OpenVEX Autopilot",
+    title: "Klarsift — EU CRA Reachability & OpenVEX Autopilot",
     description:
       "Paste any public JS/TS GitHub repo to cut unreachable npm CVE noise and generate EU CRA compliance artifacts in 15 seconds.",
   },
@@ -56,8 +56,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 sm:px-6">
               <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
                 <p className="max-w-xl leading-relaxed">
-                  <strong className="font-medium text-slate-300">Vexline</strong> — Open-source EU
-                  Cyber Resilience Act toolkit for JS/TS, Python, Go &amp; Rust teams (BSI
+                  <strong className="font-medium text-slate-300">Klarsift</strong> — Open-source EU
+                  Cyber Resilience Act toolkit for JS/TS, Python, Go, Rust &amp; Java teams (BSI
                   TR-03183-2 SBOM + OpenVEX v0.2.0).
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
@@ -74,7 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     Pricing
                   </Link>
                   <a
-                    href="https://github.com/mmalinovski/vexline"
+                    href="https://github.com/mmalinovski/klarsift"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:text-sky-400 hover:underline"
@@ -100,7 +100,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   </Link>
                   <span className="text-emerald-400/90">Zero tracking cookies</span>
                 </div>
-                <p>Copyright © 2026 Vexline · Apache-2.0 Open Source</p>
+                <p>Copyright © 2026 Klarsift · Apache-2.0 Open Source</p>
               </div>
             </div>
           </footer>

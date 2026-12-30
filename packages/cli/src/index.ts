@@ -65,7 +65,7 @@ interface RawCdxBom {
 
 const SKIP_DIRS = new Set([
   "node_modules", ".git", ".next", ".nuxt", "dist", "build", "out", "coverage",
-  "__tests__", "test", "tests", "e2e", "cypress", "playwright", ".github", "vexline-out",
+  "__tests__", "test", "tests", "e2e", "cypress", "playwright", ".github", "klarsift-out",
 ]);
 
 const RUNTIME_FRAMEWORKS = new Set([
@@ -202,7 +202,7 @@ export async function scanLocalDirectory(
   const gitMeta = await detectGitMeta(repoDir);
   const hygiene = inspectHygiene(repoDir);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-cli-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-cli-"));
 
   // Auto-detect JS/TS, Python, Go, Rust, and/or Java ecosystems (supports hybrid repos in one pass)
   let hasJs = false;
@@ -903,8 +903,8 @@ export async function scanLocalDirectory(
 
   const vex: OpenVexDocument = {
     "@context": "https://openvex.dev/ns/v0.2.0",
-    "@id": `https://vexline-production.up.railway.app/api/report/${encodeURIComponent(gitMeta.owner)}/${encodeURIComponent(gitMeta.repo)}?format=vex&commit=${gitMeta.commitSha.slice(0, 12)}`,
-    author: "Vexline CLI (draft — human sign-off recommended)",
+    "@id": `https://klarsift.up.railway.app/api/report/${encodeURIComponent(gitMeta.owner)}/${encodeURIComponent(gitMeta.repo)}?format=vex&commit=${gitMeta.commitSha.slice(0, 12)}`,
+    author: "Klarsift CLI (draft — human sign-off recommended)",
     timestamp: new Date().toISOString(),
     version: 1,
     statements: findings.flatMap((f) =>

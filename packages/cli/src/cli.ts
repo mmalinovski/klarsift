@@ -77,17 +77,20 @@ function parseArgs(argv: string[]) {
   const args = argv.slice(2);
   let command = "scan";
   let targetDir = ".";
-  let outDir = "vexline-out";
+  let outDir = "klarsift-out";
   let failOnKev = false;
   let failOnReachable = false;
   let jsonOnly = false;
   let offline = false;
   let redactPaths = false;
   let upload = false;
-  let tag = process.env.VEXLINE_RELEASE_TAG || "";
-  let project = process.env.VEXLINE_PROJECT || "";
-  let apiKey = process.env.VEXLINE_API_KEY || "";
-  let apiUrl = process.env.VEXLINE_API_URL || "https://vexline-production.up.railway.app";
+  let tag = process.env.KLARSIFT_RELEASE_TAG || process.env.VEXLINE_RELEASE_TAG || "";
+  let project = process.env.KLARSIFT_PROJECT || process.env.VEXLINE_PROJECT || "";
+  let apiKey = process.env.KLARSIFT_API_KEY || process.env.VEXLINE_API_KEY || "";
+  let apiUrl =
+    process.env.KLARSIFT_API_URL ||
+    process.env.VEXLINE_API_URL ||
+    "https://klarsift.up.railway.app";
   let githubSummary = Boolean(process.env.GITHUB_STEP_SUMMARY);
 
   let idx = 0;
@@ -152,21 +155,21 @@ function parseArgs(argv: string[]) {
 }
 
 function printHelp() {
-  console.log(`Vexline CLI v${readCliVersion()} — EU Cyber Resilience Act (CRA) Reachability & OpenVEX Scanner
+  console.log(`Klarsift CLI v${readCliVersion()} — EU Cyber Resilience Act (CRA) Reachability & OpenVEX Scanner
 
 Usage:
-  vexline scan [dir] [options]
+  klarsift scan [dir] [options]
 
 Options:
-  -o, --out <dir>        Output directory for artifacts (default: ./vexline-out)
+  -o, --out <dir>        Output directory for artifacts (default: ./klarsift-out)
   --fail-on-kev          Exit 1 if any reachable CISA KEV (24h ENISA trigger) is found
   --fail-on-reachable    Exit 1 if any reachable vulnerability is found
   --redact-paths         Hash internal file paths (file#8a3f1c2d:42) so confidential filenames never leak
-  --upload               Lock SBOM/OpenVEX/Annex VII into your 10-Year Vexline Cloud Vault (0% source uploaded)
+  --upload               Lock SBOM/OpenVEX/Annex VII into your 10-Year Klarsift Cloud Vault (0% source uploaded)
   --tag <name>           Release tag for --upload (e.g. v2.4.0; defaults to short commit SHA)
   --project <slug>       Project slug for --upload (e.g. acme/billing-api)
-  --api-key <key>        Vexline Cloud API key (or set VEXLINE_API_KEY env var)
-  --api-url <url>        Custom Vexline Cloud / self-hosted Vault URL
+  --api-key <key>        Klarsift Cloud API key (or set KLARSIFT_API_KEY env var)
+  --api-url <url>        Custom Klarsift Cloud / self-hosted Vault URL
   --offline              Skip live OSV.dev & CISA KEV network queries (SBOM + AST only)
   --json                 Print raw JSON report to stdout
   --github-summary       Write Markdown summary to $GITHUB_STEP_SUMMARY
@@ -202,7 +205,7 @@ async function main() {
   if (opts.upload) {
     if (!opts.apiKey) {
       throw new Error(
-        "Missing Vexline Cloud API key for --upload. Pass --api-key vx_live_... or set VEXLINE_API_KEY."
+        "Missing Klarsift Cloud API key for --upload. Pass --api-key ks_live_... or set KLARSIFT_API_KEY."
       );
     }
     const projectSlug = opts.project || `${report.owner}/${report.repo}`;
@@ -268,7 +271,7 @@ async function main() {
 
   if (opts.githubSummary && process.env.GITHUB_STEP_SUMMARY) {
     const md = [
-      `## Vexline — EU CRA Readiness Summary (\`${report.owner}/${report.repo}\`)`,
+      `## Klarsift — EU CRA Readiness Summary (\`${report.owner}/${report.repo}\`)`,
       "",
       "| Metric | Result |",
       "|---|---|",
@@ -287,7 +290,7 @@ async function main() {
   if (opts.jsonOnly) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`\nVexline EU CRA Scan — ${report.owner}/${report.repo} (${report.commitSha.slice(0, 7)})`);
+    console.log(`\nKlarsift EU CRA Scan — ${report.owner}/${report.repo} (${report.commitSha.slice(0, 7)})`);
     console.log(`  Files parsed:  ${report.metrics.sourceFilesParsed} source files (${report.durationMs.ast}ms)`);
     console.log(`  SBOM (BSI):    ${report.bsiCheck.score}% — CycloneDX ${report.bsiCheck.specVersion} (${report.metrics.totalComponents} deps, ${report.bsiCheck.withHashes} hashes)`);
     if (opts.offline) {
@@ -312,6 +315,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Vexline CLI failed:", err instanceof Error ? err.message : String(err));
+  console.error("Klarsift CLI failed:", err instanceof Error ? err.message : String(err));
   process.exit(1);
 });

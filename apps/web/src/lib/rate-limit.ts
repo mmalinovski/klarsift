@@ -6,10 +6,10 @@ interface Bucket {
 const MAX_BUCKETS = 10_000;
 
 const globalRate = globalThis as unknown as {
-  __vexlineRateBuckets?: Map<string, Bucket>;
-  __vexlineRateOps?: number;
+  __klarsiftRateBuckets?: Map<string, Bucket>;
+  __klarsiftRateOps?: number;
 };
-const buckets = (globalRate.__vexlineRateBuckets ??= new Map<string, Bucket>());
+const buckets = (globalRate.__klarsiftRateBuckets ??= new Map<string, Bucket>());
 
 function pruneExpiredBuckets(now: number): void {
   for (const [key, bucket] of buckets.entries()) {
@@ -44,8 +44,8 @@ export function checkRateLimit(
   windowMs: number
 ): { allowed: boolean; remaining: number; retryAfterSec: number } {
   const now = Date.now();
-  globalRate.__vexlineRateOps = (globalRate.__vexlineRateOps || 0) + 1;
-  if (globalRate.__vexlineRateOps % 100 === 0 || buckets.size > MAX_BUCKETS) {
+  globalRate.__klarsiftRateOps = (globalRate.__klarsiftRateOps || 0) + 1;
+  if (globalRate.__klarsiftRateOps % 100 === 0 || buckets.size > MAX_BUCKETS) {
     pruneExpiredBuckets(now);
   }
 

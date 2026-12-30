@@ -7,7 +7,7 @@ import {
   type ScanPayload,
   type ScanReport,
   type VexJustification,
-} from "@vexline/shared";
+} from "@klarsift/shared";
 import { safeShallowClone } from "./clone.js";
 import { generateBsiSbom } from "./sbom.js";
 import { analyzeTypeScriptReachability, fullComponentName, inspectCraHygiene } from "./reachability.js";

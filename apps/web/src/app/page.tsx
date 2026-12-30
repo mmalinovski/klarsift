@@ -15,12 +15,12 @@ export default function HomePage() {
 
         <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-50 sm:text-5xl">
           Docker cleans your base OS.{" "}
-          <span className="text-sky-400">Vexline handles your app code.</span>
+          <span className="text-sky-400">Klarsift handles your app code.</span>
         </h1>
 
         <p className="mt-4 max-w-2xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
           Paste any public <strong className="text-slate-200">JS/TS, Python, Go, Rust, or Java</strong>{" "}
-          GitHub repo. In ~15 seconds, Vexline traces your real imports and function calls to cut
+          GitHub repo. In ~15 seconds, Klarsift traces your real imports and function calls to cut
           false-alarm alerts, builds your EU-ready software inventory (
           <strong className="text-slate-200">BSI SBOM</strong>
           <InfoTip
@@ -38,7 +38,7 @@ export default function HomePage() {
           <InfoTip
             label="What is the 24h ENISA pack?"
             title="EU Emergency Incident Report Template"
-            text="If hackers actively exploit a bug in your software, EU CRA Article 14 gives you 24 hours to warn Europe's cyber agency (ENISA). Vexline pre-fills all 3 required report stages."
+            text="If hackers actively exploit a bug in your software, EU CRA Article 14 gives you 24 hours to warn Europe's cyber agency (ENISA). Klarsift pre-fills all 3 required report stages."
           />
           , and flags active exploits — with zero install and zero login.
         </p>
@@ -82,7 +82,7 @@ export default function HomePage() {
               Separates real bugs from false alarms
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-              Normal scanners shout about every vulnerable package sitting in your lockfile. Vexline
+              Normal scanners shout about every vulnerable package sitting in your lockfile. Klarsift
               reads your JS/TS, Python, Go, Rust, and Java/Kotlin imports &amp; function calls
               directly (zero package installs) and drops dev-only, type-only, and unused packages
               automatically.
@@ -108,7 +108,7 @@ export default function HomePage() {
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
               Since September 2026, actively exploited vulnerabilities in shipping software must be
-              reported to ENISA within 24 hours. Vexline cross-checks OSV advisories against CISA’s
+              reported to ENISA within 24 hours. Klarsift cross-checks OSV advisories against CISA’s
               Known Exploited list so you only wake up for real emergencies.
             </p>
           </div>
@@ -118,7 +118,7 @@ export default function HomePage() {
       {/* Honest Comparison Strip */}
       <section className="rounded-xl border border-slate-800 bg-[#10131b] p-5 sm:p-6">
         <h2 className="text-base font-semibold text-slate-100">
-          Where Vexline fits in your stack
+          Where Klarsift fits in your stack
         </h2>
         <p className="mt-1 text-xs text-slate-400">
           Clear boundaries — no inflated claims, no replacing tools that already do their job well.
@@ -127,7 +127,7 @@ export default function HomePage() {
           <div className="space-y-1.5">
             <div className="font-medium text-slate-200">With Docker Hardened / Chainguard</div>
             <p className="text-xs leading-relaxed text-slate-400">
-              They keep your Linux base container clean. Vexline covers the 1,000+ npm packages
+              They keep your Linux base container clean. Klarsift covers the 1,000+ npm packages
               inside your app, proves which bugs are unreachable, and prepares your CRA files.
             </p>
           </div>

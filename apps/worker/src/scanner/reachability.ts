@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import type { CraHygiene } from "@vexline/shared";
+import type { CraHygiene } from "@klarsift/shared";
 import type { RawCdxBom, RawCdxComponent } from "./sbom.js";
 import {
   mapPyPiPackageToModules,

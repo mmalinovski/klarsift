@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import Fastify from "fastify";
-import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@vexline/shared";
+import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@klarsift/shared";
 import { runFullRepoScan } from "./scanner/index.js";
 
 const PORT = Number(process.env.WORKER_PORT || 4001);
 const HOST = process.env.WORKER_HOST || "127.0.0.1";
-const WORKER_API_KEY = process.env.WORKER_API_KEY || "dev-vexline-local-key";
+const WORKER_API_KEY = process.env.WORKER_API_KEY || "dev-klarsift-local-key";
 
 const MAX_CONCURRENT_SCANS = Math.max(1, Number(process.env.MAX_CONCURRENT_SCANS || 2));
 const MAX_QUEUED_SCANS = Math.max(2, Number(process.env.MAX_QUEUED_SCANS || 8));
@@ -70,7 +70,7 @@ const app = Fastify({ logger: true });
 app.get("/health", async () => {
   return {
     ok: true,
-    service: "vexline-worker",
+    service: "klarsift-worker",
     activeScans,
     queuedScans: waitQueue.length,
     maxConcurrentScans: MAX_CONCURRENT_SCANS,
@@ -79,7 +79,7 @@ app.get("/health", async () => {
 });
 
 app.post("/scan", async (request, reply) => {
-  const rawKey = request.headers["x-vexline-key"];
+  const rawKey = request.headers["x-klarsift-key"];
   const apiKey = typeof rawKey === "string" ? rawKey : "";
   if (!apiKey || !timingSafeCompare(apiKey, WORKER_API_KEY)) {
     return reply.status(401).send({ error: "Unauthorized worker request" });

@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
-export const SESSION_COOKIE_NAME = "vexline_session";
-export const ORG_COOKIE_NAME = "vexline_org";
+export const SESSION_COOKIE_NAME = "klarsift_session";
+export const ORG_COOKIE_NAME = "klarsift_org";
+const LEGACY_SESSION_COOKIE_NAME = "vexline_session";
+const LEGACY_ORG_COOKIE_NAME = "vexline_org";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function canManageOrg(role: "owner" | "admin" | "member"): boolean {
@@ -124,12 +126,12 @@ export function generateSessionToken(): { raw: string; hash: string } {
 }
 
 export function generateApiKeyToken(): { raw: string; prefix: string; hash: string } {
-  const raw = `vx_live_${crypto.randomBytes(24).toString("hex")}`;
+  const raw = `ks_live_${crypto.randomBytes(24).toString("hex")}`;
   return { raw, prefix: raw.slice(0, 16), hash: sha256Hex(raw) };
 }
 
 export function generateInviteToken(): { raw: string; hash: string } {
-  const raw = `vxi_${crypto.randomBytes(20).toString("hex")}`;
+  const raw = `ksi_${crypto.randomBytes(20).toString("hex")}`;
   return { raw, hash: sha256Hex(raw) };
 }
 
@@ -200,33 +202,35 @@ export async function setActiveOrgCookie(orgId: string): Promise<void> {
 
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies();
-  const raw = store.get(SESSION_COOKIE_NAME)?.value;
+  const raw =
+    store.get(SESSION_COOKIE_NAME)?.value || store.get(LEGACY_SESSION_COOKIE_NAME)?.value;
   if (raw) {
     const hash = sha256Hex(raw);
     await supaJson(`vexline_sessions?token_hash=eq.${encodeURIComponent(hash)}`, {
       method: "DELETE",
     }).catch(() => {});
   }
-  store.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-  store.set(ORG_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  for (const name of [
+    SESSION_COOKIE_NAME,
+    ORG_COOKIE_NAME,
+    LEGACY_SESSION_COOKIE_NAME,
+    LEGACY_ORG_COOKIE_NAME,
+  ]) {
+    store.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+  }
 }
 
 export async function getSessionContext(): Promise<CloudSessionContext | null> {
   try {
     const store = await cookies();
-    const raw = store.get(SESSION_COOKIE_NAME)?.value;
+    const raw =
+      store.get(SESSION_COOKIE_NAME)?.value || store.get(LEGACY_SESSION_COOKIE_NAME)?.value;
     if (!raw || raw.length < 32) return null;
 
     const hash = sha256Hex(raw);
@@ -264,7 +268,8 @@ export async function getSessionContext(): Promise<CloudSessionContext | null> {
       .filter((x): x is { org: CloudOrg; role: "owner" | "admin" | "member" } => Boolean(x));
 
     if (resolved.length === 0) return null;
-    const preferredOrgId = store.get(ORG_COOKIE_NAME)?.value;
+    const preferredOrgId =
+      store.get(ORG_COOKIE_NAME)?.value || store.get(LEGACY_ORG_COOKIE_NAME)?.value;
     const active =
       (preferredOrgId ? resolved.find((r) => r.org.id === preferredOrgId) : null) || resolved[0];
 
@@ -283,7 +288,7 @@ export async function authenticateApiKey(
   authorizationHeader: string | null
 ): Promise<{ org: CloudOrg; keyId: string } | null> {
   if (!authorizationHeader) return null;
-  const match = authorizationHeader.match(/^Bearer\s+(vx_live_[a-f0-9]{32,128})$/i);
+  const match = authorizationHeader.match(/^Bearer\s+((?:ks|vx)_live_[a-f0-9]{32,128})$/i);
   if (!match) return null;
   const rawKey = match[1];
   const hash = sha256Hex(rawKey);

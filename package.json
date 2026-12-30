@@ -1,5 +1,5 @@
 {
-  "name": "vexline-monorepo",
+  "name": "klarsift-monorepo",
   "version": "0.1.0",
   "private": true,
   "description": "EU CRA Reachability, BSI TR-03183-2 SBOM & OpenVEX Autopilot for modern JS/TS software",
@@ -8,10 +8,10 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:worker": "npm run dev --workspace=@vexline/worker",
-    "dev:web": "npm run dev --workspace=@vexline/web",
-    "build": "npm run build --workspace=@vexline/shared && npm run build --workspace=vexline && npm run build --workspace=@vexline/worker && npm run build --workspace=@vexline/web",
-    "typecheck": "npm run typecheck --workspace=@vexline/shared && npm run typecheck --workspace=vexline && npm run typecheck --workspace=@vexline/worker && npm run typecheck --workspace=@vexline/web",
+    "dev:worker": "npm run dev --workspace=@klarsift/worker",
+    "dev:web": "npm run dev --workspace=@klarsift/web",
+    "build": "npm run build --workspace=@klarsift/shared && npm run build --workspace=klarsift && npm run build --workspace=@klarsift/worker && npm run build --workspace=@klarsift/web",
+    "typecheck": "npm run typecheck --workspace=@klarsift/shared && npm run typecheck --workspace=klarsift && npm run typecheck --workspace=@klarsift/worker && npm run typecheck --workspace=@klarsift/web",
     "test": "node --test tests/*.test.mjs",
     "metrics": "node scripts/launch-metrics.mjs"
   },

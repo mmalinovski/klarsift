@@ -3,9 +3,9 @@ import Link from "next/link";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Terms of Use — Vexline",
+  title: "Terms of Use — Klarsift",
   description:
-    "Plain-English Terms of Use for Vexline EU Cyber Resilience Act scanner, CLI, and compliance draft exports.",
+    "Plain-English Terms of Use for Klarsift EU Cyber Resilience Act scanner, CLI, and compliance draft exports.",
 };
 
 export default function TermsPage() {
@@ -17,7 +17,7 @@ export default function TermsPage() {
           Terms of Use
         </h1>
         <p className="text-sm text-slate-400">
-          Last updated: December 26, 2026 · Plain-English terms for using the Vexline web scanner,
+          Last updated: December 26, 2026 · Plain-English terms for using the Klarsift web scanner,
           CLI, and GitHub Action.
         </p>
       </header>
@@ -31,7 +31,7 @@ export default function TermsPage() {
               Engineering tool — not formal legal advice or CE certification
             </h2>
             <p className="text-xs leading-relaxed text-amber-200/90">
-              Vexline generates automated engineering drafts (CycloneDX SBOMs, OpenVEX v0.2.0
+              Klarsift generates automated engineering drafts (CycloneDX SBOMs, OpenVEX v0.2.0
               statements, Annex VII Markdown templates, and EU CRA Scope Checker results) to help
               teams prepare for Regulation (EU) 2024/2847. These outputs do <strong>not</strong>{" "}
               constitute legal advice, regulatory sign-off, or a Notified Body conformity
@@ -49,12 +49,12 @@ export default function TermsPage() {
             1. Static analysis transparency &amp; limitations
           </h2>
           <p>
-            Vexline analyzes JavaScript and TypeScript imports statically without running untrusted
+            Klarsift analyzes JavaScript and TypeScript imports statically without running untrusted
             install scripts. Dynamic runtime loading (such as computed{" "}
             <code className="font-mono text-slate-300">import()</code> or{" "}
             <code className="font-mono text-slate-300">require()</code> calls, plugins, or custom
             bundler aliases) may load dependencies that static AST analysis cannot prove reachable
-            or unreachable. Vexline explicitly surfaces dynamic-import counts so your team can review
+            or unreachable. Klarsift explicitly surfaces dynamic-import counts so your team can review
             drafts before signing off.
           </p>
         </div>
@@ -71,7 +71,7 @@ export default function TermsPage() {
             </li>
             <li>
               Run unlimited local scans using the free open-source CLI (
-              <code className="font-mono text-slate-300">npx vexline scan .</code>) or GitHub Action
+              <code className="font-mono text-slate-300">npx klarsift scan .</code>) or GitHub Action
               whenever you need high-volume or private-repo scanning.
             </li>
           </ul>
@@ -82,9 +82,9 @@ export default function TermsPage() {
             3. Open-source license &amp; ownership
           </h2>
           <p>
-            Vexline’s CLI, GitHub Action, and core source code are released under the{" "}
+            Klarsift’s CLI, GitHub Action, and core source code are released under the{" "}
             <a
-              href="https://github.com/mmalinovski/vexline/blob/main/LICENSE"
+              href="https://github.com/mmalinovski/klarsift/blob/main/LICENSE"
               target="_blank"
               rel="noopener noreferrer"
               className="text-sky-400 hover:underline"
@@ -104,7 +104,7 @@ export default function TermsPage() {
             The free hosted web service, public benchmark, and SVG badge endpoints are provided on
             an <strong>“AS IS”</strong> and <strong>“AS AVAILABLE”</strong> basis without warranties
             of uninterrupted uptime or fitness for a particular regulatory filing. To the maximum
-            extent permitted by applicable EU law, Vexline and its maintainers are not liable for
+            extent permitted by applicable EU law, Klarsift and its maintainers are not liable for
             indirect damages, missed regulatory deadlines, or third-party vulnerability database
             inaccuracies (OSV.dev / CISA KEV).
           </p>
@@ -113,7 +113,7 @@ export default function TermsPage() {
         <div className="space-y-1.5">
           <h2 className="text-base font-semibold text-slate-100">5. Changes to these terms</h2>
           <p>
-            We may update these Terms as Vexline evolves (for example, if paid Cloud features launch
+            We may update these Terms as Klarsift evolves (for example, if paid Cloud features launch
             in the future). Material changes will be reflected by updating the date at the top of
             this page.
           </p>

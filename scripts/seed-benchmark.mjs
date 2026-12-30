@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-const ROOT = "/Users/martinmalinovski/Projects/vexline";
+const ROOT = "/Users/martinmalinovski/Projects/klarsift";
 const envText = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
 const getVal = (k) => (envText.match(new RegExp(`^${k}=(.*)$`, "m")) || [])[1]?.trim() || "";
 
-const WORKER_URL = getVal("VEXLINE_WORKER_URL") || "http://localhost:4001";
-const WORKER_KEY = getVal("VEXLINE_WORKER_API_KEY") || "dev-vexline-local-key";
+const WORKER_URL = getVal("KLARSIFT_WORKER_URL") || "http://localhost:4001";
+const WORKER_KEY = getVal("KLARSIFT_WORKER_API_KEY") || "dev-klarsift-local-key";
 const SUPA_URL = getVal("SUPABASE_URL").replace(/\/+$/, "");
 const SUPA_KEY = getVal("SUPABASE_SERVICE_ROLE_KEY");
 const STORAGE_BUCKET = "vexline-artifacts";
@@ -58,7 +58,7 @@ async function uploadGzipSbom(owner, repo, sbomStr) {
 
 // First upload gzipped SBOMs for already-scanned mega-repos (twentyhq/twenty & n8n-io/n8n)
 for (const [owner, repo] of [["twentyhq", "twenty"], ["n8n-io", "n8n"]]) {
-  const p = path.join(ROOT, ".vexline-data/scans", slugKey(owner, repo), "sbom.cdx.json");
+  const p = path.join(ROOT, ".klarsift-data/scans", slugKey(owner, repo), "sbom.cdx.json");
   if (fs.existsSync(p)) {
     const sbomStr = fs.readFileSync(p, "utf8");
     const up = await uploadGzipSbom(owner, repo, sbomStr);
@@ -101,7 +101,7 @@ async function scanAndPersist(slug) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-vexline-key": WORKER_KEY,
+        "x-klarsift-key": WORKER_KEY,
       },
       body: JSON.stringify({ repoUrl: `https://github.com/${owner}/${repo}` }),
       signal: AbortSignal.timeout(210_000),
@@ -115,7 +115,7 @@ async function scanAndPersist(slug) {
     }
 
     const { report, sbom, vex } = data;
-    const localDir = path.join(ROOT, ".vexline-data/scans", slugKey(owner, repo));
+    const localDir = path.join(ROOT, ".klarsift-data/scans", slugKey(owner, repo));
     fs.mkdirSync(localDir, { recursive: true });
     fs.writeFileSync(path.join(localDir, "report.json"), JSON.stringify(report, null, 2));
     fs.writeFileSync(path.join(localDir, "sbom.cdx.json"), JSON.stringify(sbom, null, 2));

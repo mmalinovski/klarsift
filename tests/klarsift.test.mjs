@@ -53,19 +53,19 @@ test("parseGitHubRepoInput rejects XSS, path traversal, and non-GitHub inputs", 
 });
 
 test("generateSecurityTxt is deterministic and RFC 9116 compliant", () => {
-  const a = generateSecurityTxt("mmalinovski", "vexline", "2026-12-26T00:00:00.000Z");
-  const b = generateSecurityTxt("mmalinovski", "vexline", "2026-12-26T00:00:00.000Z");
+  const a = generateSecurityTxt("mmalinovski", "klarsift", "2026-12-26T00:00:00.000Z");
+  const b = generateSecurityTxt("mmalinovski", "klarsift", "2026-12-26T00:00:00.000Z");
   assert.equal(a, b);
   assert.match(a, /Expires: 2027-12-26T00:00:00\.000Z/);
-  assert.match(a, /Policy: https:\/\/github\.com\/mmalinovski\/vexline\/blob\/main\/SECURITY\.md/);
+  assert.match(a, /Policy: https:\/\/github\.com\/mmalinovski\/klarsift\/blob\/main\/SECURITY\.md/);
 
-  const md = generateSecurityMd("mmalinovski", "vexline");
+  const md = generateSecurityMd("mmalinovski", "klarsift");
   assert.match(md, /EU Cyber Resilience Act/);
   assert.match(md, /24 hours/);
 });
 
 test("AST reachability separates runtime imports, type-only imports, devDeps, dynamic imports, and skips symlinks", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "package.json"),
@@ -190,7 +190,7 @@ test("CLI binary supports --version, --help, and --offline local scan", async ()
 });
 
 test("Python reachability handles PyPI aliases, TYPE_CHECKING, dev groups, dynamic imports, and docstrings", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-py-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-py-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "requirements.txt"),
@@ -238,7 +238,7 @@ test("Python reachability handles PyPI aliases, TYPE_CHECKING, dev groups, dynam
 });
 
 test("Go reachability separates direct runtime imports from test files and unused modules", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-go-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-go-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "go.mod"),
@@ -285,7 +285,7 @@ test("Go reachability separates direct runtime imports from test files and unuse
 });
 
 test("Rust reachability handles Cargo.toml dev-deps, hyphen/underscore crate names, and #[cfg(test)] blocks", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-rs-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-rs-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "Cargo.toml"),
@@ -357,7 +357,7 @@ test("Rust reachability handles Cargo.toml dev-deps, hyphen/underscore crate nam
 
 
 test("CLI --redact-paths hashes confidential filenames in reports and Annex VII output", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-redact-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-redact-test-"));
   const outDir = path.join(tmpDir, "out");
   try {
     fs.writeFileSync(
@@ -390,7 +390,7 @@ test("CLI --redact-paths hashes confidential filenames in reports and Annex VII 
 test("Symbol-level CVE reachability distinguishes safe named imports from vulnerable function calls", async () => {
   const { evaluateSymbolReachability } = await import("../packages/shared/dist/index.js");
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-sym-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-sym-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "package.json"),
@@ -444,7 +444,7 @@ test("Symbol-level CVE reachability distinguishes safe named imports from vulner
 
 
 test("Java reachability handles Maven pom.xml test scope, src/main imports, and Class.forName dynamic loading", async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vexline-java-test-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "klarsift-java-test-"));
   try {
     fs.writeFileSync(
       path.join(tmpDir, "pom.xml"),

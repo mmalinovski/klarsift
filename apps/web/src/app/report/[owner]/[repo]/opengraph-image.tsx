@@ -38,7 +38,7 @@ export default async function ReportOpenGraphImage({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: "26px", fontWeight: 700, color: "#38bdf8" }}>
-            Vexline • EU CRA Readiness Report
+            Klarsift • EU CRA Readiness Report
           </span>
           <span
             style={{

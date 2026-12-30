@@ -44,7 +44,7 @@ export function Navbar() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-400">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="font-semibold tracking-tight">Vexline</span>
+          <span className="font-semibold tracking-tight">Klarsift</span>
           <span className="hidden rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 sm:inline">
             EU CRA
           </span>

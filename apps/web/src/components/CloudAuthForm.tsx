@@ -73,7 +73,7 @@ export function CloudAuthForm() {
 
       notify({
         variant: "success",
-        title: mode === "register" ? "Cloud Beta workspace created" : "Signed in to Vexline Cloud",
+        title: mode === "register" ? "Cloud Beta workspace created" : "Signed in to Klarsift Cloud",
         description: "Redirecting to your 10-Year Release Vault...",
       });
       router.push("/cloud");
@@ -95,10 +95,10 @@ export function CloudAuthForm() {
         </div>
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-100">
           {inviteToken
-            ? "Join your team’s Vexline Vault"
+            ? "Join your team’s Klarsift Vault"
             : mode === "register"
-              ? "Start Vexline Cloud Beta"
-              : "Sign in to Vexline Cloud"}
+              ? "Start Klarsift Cloud Beta"
+              : "Sign in to Klarsift Cloud"}
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
           Zero-source-code 10-Year EU CRA Release Vault &amp; daily 24h ENISA KEV Watch. No credit

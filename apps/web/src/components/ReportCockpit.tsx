@@ -22,7 +22,7 @@ import {
   generateSecurityTxt,
   type PackageFinding,
   type ScanReport,
-} from "@vexline/shared";
+} from "@klarsift/shared";
 import { humanizeError } from "@/lib/errors";
 import { useLiveEvents } from "@/lib/use-live-events";
 import { Spinner } from "./Spinner";
@@ -261,15 +261,15 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   const apiBase = `/api/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const safeGitHubUrl = `https://github.com/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const appOrigin =
-    process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app";
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app";
   const badgePath = `/api/badge/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const reportFullUrl = `${appOrigin}/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
-  const badgeMarkdown = `[![Vexline EU CRA Readiness](${appOrigin}${badgePath})](${reportFullUrl})`;
+  const badgeMarkdown = `[![Klarsift EU CRA Readiness](${appOrigin}${badgePath})](${reportFullUrl})`;
 
   async function handleShareReport() {
     const shareUrl =
       typeof window !== "undefined" ? window.location.href : reportFullUrl;
-    const shareTitle = `${report.owner}/${report.repo} — ${report.metrics.noiseReductionPct}% npm CVE noise cut | Vexline`;
+    const shareTitle = `${report.owner}/${report.repo} — ${report.metrics.noiseReductionPct}% npm CVE noise cut | Klarsift`;
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({ title: shareTitle, url: shareUrl });
@@ -392,7 +392,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
             <InfoTip
               label="How are false alarms filtered out?"
               title="Zero-Install Reachability Analysis"
-              text="Standard scanners flag every vulnerable library in your lockfile even if it's only used for tests or never imported. Vexline reads your real source imports to isolate only packages your app actually runs."
+              text="Standard scanners flag every vulnerable library in your lockfile even if it's only used for tests or never imported. Klarsift reads your real source imports to isolate only packages your app actually runs."
             />
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2">
@@ -786,7 +786,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={badgePath}
-                    alt={`Vexline EU CRA Readiness badge for ${report.owner}/${report.repo}`}
+                    alt={`Klarsift EU CRA Readiness badge for ${report.owner}/${report.repo}`}
                     height={20}
                     className="h-5 w-auto"
                   />

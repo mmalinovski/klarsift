@@ -18,7 +18,7 @@ export interface CloneResult {
 export async function safeShallowClone(owner: string, repo: string): Promise<CloneResult> {
   const t0 = performance.now();
   const scanId = crypto.randomUUID();
-  const workDir = path.join(os.tmpdir(), `vexline-scan-${scanId}`);
+  const workDir = path.join(os.tmpdir(), `klarsift-scan-${scanId}`);
   const repoDir = path.join(workDir, "repo");
   fs.mkdirSync(workDir, { recursive: true });
 

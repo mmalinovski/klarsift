@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     packageVersion: "1.2.3",
     isKev: true,
     summary:
-      "Test 24h ENISA Article 14 alert from Vexline Cloud Beta. Your Slack/email alert channel is connected and ready.",
+      "Test 24h ENISA Article 14 alert from Klarsift Cloud Beta. Your Slack/email alert channel is connected and ready.",
     callSites: ["file#a1b2c3d4:42 (redacted test call site)"],
     enisaDeadlineAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     dashboardUrl: `${origin}/cloud?tab=alerts`,

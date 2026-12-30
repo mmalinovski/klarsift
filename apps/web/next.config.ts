@@ -28,7 +28,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  transpilePackages: ["@vexline/shared"],
+  transpilePackages: ["@klarsift/shared"],
   async headers() {
     return [
       {

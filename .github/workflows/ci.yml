@@ -1,4 +1,4 @@
-name: CI & Vexline Self-Scan
+name: CI & Klarsift Self-Scan
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Dogfood Vexline EU CRA Action on itself
+      - name: Dogfood Klarsift EU CRA Action on itself
         uses: ./action
         with:
           use-local: "true"

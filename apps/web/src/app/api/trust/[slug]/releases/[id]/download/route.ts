@@ -58,7 +58,7 @@ export async function GET(
       headers: {
         "Content-Type": "application/vnd.cyclonedx+json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${slug}-${safeTag}-sbom.cdx.json"`,
-        "X-Vexline-SHA256": rel.sbom_sha256,
+        "X-Klarsift-SHA256": rel.sbom_sha256,
         "Cache-Control": "public, max-age=300",
       },
     });
@@ -70,7 +70,7 @@ export async function GET(
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="${slug}-${safeTag}.openvex.json"`,
-      "X-Vexline-SHA256": rel.vex_sha256,
+      "X-Klarsift-SHA256": rel.vex_sha256,
       "Cache-Control": "public, max-age=300",
     },
   });

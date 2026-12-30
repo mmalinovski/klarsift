@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import type { OpenVexDocument, ScanPayload, ScanReport } from "@vexline/shared";
+import type { OpenVexDocument, ScanPayload, ScanReport } from "@klarsift/shared";
 import { BENCHMARK_REPOS, type BenchmarkSeed } from "./benchmark-catalog";
-import { emitVexlineEvent, stripReportForBroadcast } from "./events";
+import { emitKlarsiftEvent, stripReportForBroadcast } from "./events";
 
 export { BENCHMARK_REPOS, type BenchmarkSeed };
 
-const DATA_ROOT = path.resolve(process.cwd(), "../../.vexline-data");
+const DATA_ROOT = path.resolve(process.cwd(), "../../.klarsift-data");
 const SCANS_DIR = path.join(DATA_ROOT, "scans");
 const WAITLIST_FILE = path.join(DATA_ROOT, "waitlist.json");
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -25,16 +25,16 @@ interface InFlightEntry {
 }
 
 const globalStore = globalThis as unknown as {
-  __vexlineInFlight?: Map<string, InFlightEntry>;
-  __vexlineBenchmarkCache?: { rows: LiveBenchmarkRow[]; expiresAt: number } | null;
-  __vexlineBenchmarkInFlight?: Promise<LiveBenchmarkRow[]> | null;
+  __klarsiftInFlight?: Map<string, InFlightEntry>;
+  __klarsiftBenchmarkCache?: { rows: LiveBenchmarkRow[]; expiresAt: number } | null;
+  __klarsiftBenchmarkInFlight?: Promise<LiveBenchmarkRow[]> | null;
 };
-const inFlightScans = (globalStore.__vexlineInFlight ??= new Map<string, InFlightEntry>());
+const inFlightScans = (globalStore.__klarsiftInFlight ??= new Map<string, InFlightEntry>());
 
 const BENCHMARK_CACHE_TTL_MS = 10_000;
 
 export function invalidateBenchmarkCache(): void {
-  globalStore.__vexlineBenchmarkCache = null;
+  globalStore.__klarsiftBenchmarkCache = null;
 }
 
 function ensureDirs() {
@@ -61,14 +61,14 @@ export function markScanInFlight(
   // Push real-time event immediately to all connected SSE clients
   const nowIso = new Date().toISOString();
   if (status === "running") {
-    emitVexlineEvent({
+    emitKlarsiftEvent({
       type: "scan:started",
       owner: owner.toLowerCase(),
       repo: repo.toLowerCase(),
       timestamp: nowIso,
     });
   } else {
-    emitVexlineEvent({
+    emitKlarsiftEvent({
       type: "scan:failed",
       owner: owner.toLowerCase(),
       repo: repo.toLowerCase(),
@@ -188,7 +188,7 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
   invalidateBenchmarkCache();
 
   // Notify all connected SSE clients immediately with lightweight summary report
-  emitVexlineEvent({
+  emitKlarsiftEvent({
     type: "scan:completed",
     owner: payload.report.owner.toLowerCase(),
     repo: payload.report.repo.toLowerCase(),
@@ -245,10 +245,10 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
         signal: AbortSignal.timeout(25_000),
       });
       if (!res.ok) {
-        console.warn(`[vexline/store] Supabase insert to ${TABLE_SCANS} returned HTTP ${res.status}`);
+        console.warn(`[klarsift/store] Supabase insert to ${TABLE_SCANS} returned HTTP ${res.status}`);
       }
     } catch (err) {
-      console.warn("[vexline/store] Supabase write failed, kept local cache:", err);
+      console.warn("[klarsift/store] Supabase write failed, kept local cache:", err);
     }
   }
 }
@@ -475,26 +475,26 @@ async function fetchRecentDbStatuses(): Promise<
 
 export async function getLiveBenchmarkRows(): Promise<LiveBenchmarkRow[]> {
   const now = Date.now();
-  if (globalStore.__vexlineBenchmarkCache && now < globalStore.__vexlineBenchmarkCache.expiresAt) {
-    return globalStore.__vexlineBenchmarkCache.rows;
+  if (globalStore.__klarsiftBenchmarkCache && now < globalStore.__klarsiftBenchmarkCache.expiresAt) {
+    return globalStore.__klarsiftBenchmarkCache.rows;
   }
-  if (globalStore.__vexlineBenchmarkInFlight) {
-    return globalStore.__vexlineBenchmarkInFlight;
+  if (globalStore.__klarsiftBenchmarkInFlight) {
+    return globalStore.__klarsiftBenchmarkInFlight;
   }
 
   const loader = fetchLiveBenchmarkRowsUncached()
     .then((rows) => {
-      globalStore.__vexlineBenchmarkCache = {
+      globalStore.__klarsiftBenchmarkCache = {
         rows,
         expiresAt: Date.now() + BENCHMARK_CACHE_TTL_MS,
       };
       return rows;
     })
     .finally(() => {
-      globalStore.__vexlineBenchmarkInFlight = null;
+      globalStore.__klarsiftBenchmarkInFlight = null;
     });
 
-  globalStore.__vexlineBenchmarkInFlight = loader;
+  globalStore.__klarsiftBenchmarkInFlight = loader;
   return loader;
 }
 

@@ -13,11 +13,11 @@ RUN npm install --workspaces --include-workspace-root=false
 COPY packages/shared ./packages/shared
 COPY apps/worker ./apps/worker
 
-RUN npm run build --workspace=@vexline/shared \
-  && npm run build --workspace=@vexline/worker
+RUN npm run build --workspace=@klarsift/shared \
+  && npm run build --workspace=@klarsift/worker
 
 ENV NODE_ENV=production
 ENV WORKER_PORT=4001
 EXPOSE 4001
 
-CMD ["npm", "run", "start", "--workspace=@vexline/worker"]
+CMD ["npm", "run", "start", "--workspace=@klarsift/worker"]

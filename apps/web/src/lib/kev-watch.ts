@@ -158,7 +158,7 @@ export async function dispatchAlertNotifications(
   }
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
-  const fromAddr = process.env.VEXLINE_ALERT_FROM?.trim() || "Vexline KEV Watch <alerts@vexline.dev>";
+  const fromAddr = process.env.KLARSIFT_ALERT_FROM?.trim() || "Klarsift KEV Watch <alerts@klarsift.com>";
   if (resendKey && payload.org.alert_emails.length > 0) {
     try {
       const emailRes = await fetch("https://api.resend.com/emails", {
@@ -170,7 +170,7 @@ export async function dispatchAlertNotifications(
         body: JSON.stringify({
           from: fromAddr,
           to: payload.org.alert_emails.slice(0, 10),
-          subject: `[Vexline] ${payload.isKev ? "24h ENISA KEV" : "Reachable CVE"}: ${payload.vulnId} on ${payload.projectSlug}@${payload.tagName}`,
+          subject: `[Klarsift] ${payload.isKev ? "24h ENISA KEV" : "Reachable CVE"}: ${payload.vulnId} on ${payload.projectSlug}@${payload.tagName}`,
           html: `
             <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#0b0e14;color:#e2e8f0;border-radius:12px;">
               <h2 style="color:${payload.isKev ? "#fb7185" : "#38bdf8"};margin-top:0;">${badge}</h2>
@@ -225,7 +225,7 @@ export async function runKevWatchSweep(options?: {
   const origin =
     options?.appOrigin?.replace(/\/+$/, "") ||
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-    "https://vexline-production.up.railway.app";
+    "https://klarsift.up.railway.app";
 
   const orgFilter = options?.orgId
     ? `&org_id=eq.${encodeURIComponent(options.orgId)}`

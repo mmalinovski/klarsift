@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Vexline Launch-Day Traction & Health Metrics
+ * Klarsift Launch-Day Traction & Health Metrics
  *
  * Usage:
  *   npm run metrics
@@ -212,7 +212,7 @@ async function main() {
   }
 
   console.log("\n========================================================");
-  console.log(`  VEXLINE LAUNCH METRICS (${summary.window})`);
+  console.log(`  KLARSIFT LAUNCH METRICS (${summary.window})`);
   console.log("========================================================");
   console.log(`  Validation Signal:       ${summary.validationSignal}`);
   console.log("--------------------------------------------------------");

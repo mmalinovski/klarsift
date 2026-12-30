@@ -1,27 +1,27 @@
-# Vexline
+# Klarsift
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![EU CRA](https://img.shields.io/badge/EU%20CRA-Regulation%202024%2F2847-0284c7.svg)](https://vexline-production.up.railway.app/scope)
-[![Vexline EU CRA Readiness](https://vexline-production.up.railway.app/api/badge/mmalinovski/vexline)](https://vexline-production.up.railway.app/report/mmalinovski/vexline)
+[![EU CRA](https://img.shields.io/badge/EU%20CRA-Regulation%202024%2F2847-0284c7.svg)](https://klarsift.up.railway.app/scope)
+[![Klarsift EU CRA Readiness](https://klarsift.up.railway.app/api/badge/mmalinovski/klarsift)](https://klarsift.up.railway.app/report/mmalinovski/klarsift)
 
 **Zero-install EU Cyber Resilience Act (CRA) reachability scanner, BSI TR-03183-2 CycloneDX 1.7 SBOM generator, OpenVEX v0.2.0 drafter, and 24-hour ENISA Article 14 filing pack for JavaScript/TypeScript, Python, Go & Rust software.**
 
-> **Docker Hardened Images & Chainguard clean your Linux base OS. Vexline handles your app code** — pruning false-alarm CVEs directly from your JS/TS, Python, Go, and Rust imports without running `npm install`, `pip`, `go build`, or `cargo`, exporting EU-ready compliance artifacts in ~15 seconds.
+> **Docker Hardened Images & Chainguard clean your Linux base OS. Klarsift handles your app code** — pruning false-alarm CVEs directly from your JS/TS, Python, Go, and Rust imports without running `npm install`, `pip`, `go build`, or `cargo`, exporting EU-ready compliance artifacts in ~15 seconds.
 
-- **Instant Public Repo Scanner (no signup):** https://vexline-production.up.railway.app
-- **Live 100-Repo Self-Hosted CRA Benchmark:** https://vexline-production.up.railway.app/benchmark
-- **60-Second EU CRA Scope Checker:** https://vexline-production.up.railway.app/scope
-- **Cloud Beta Pricing (Private Repos & 10-Year Archives):** https://vexline-production.up.railway.app/pricing
+- **Instant Public Repo Scanner (no signup):** https://klarsift.up.railway.app
+- **Live 100-Repo Self-Hosted CRA Benchmark:** https://klarsift.up.railway.app/benchmark
+- **60-Second EU CRA Scope Checker:** https://klarsift.up.railway.app/scope
+- **Cloud Beta Pricing (Private Repos & 10-Year Archives):** https://klarsift.up.railway.app/pricing
 
 ---
 
 ## Screenshots
 
 ### CRA Readiness Cockpit (Zero-Install Reachability + OpenVEX + Annex VII)
-![Vexline CRA Readiness Cockpit for umami-software/umami](./docs/report-cockpit.png)
+![Klarsift CRA Readiness Cockpit for umami-software/umami](./docs/report-cockpit.png)
 
 ### Live 100-Repo Self-Hosted EU CRA Benchmark
-![Vexline 100-Repo Self-Hosted EU CRA Benchmark](./docs/benchmark.png)
+![Klarsift 100-Repo Self-Hosted EU CRA Benchmark](./docs/benchmark.png)
 
 ---
 
@@ -42,7 +42,7 @@ We scanned **100 popular self-hosted & open-core JS/TS repositories** ahead of t
 
 ## 5-Line GitHub Action (Self-Contained)
 
-Drop Vexline into any JS/TS, Python, Go, or Rust repo (including hybrid monorepos) to generate `sbom.cdx.json`, `vex.openvex.json`, and `annex-vii-draft.md` on every PR/release, post a Markdown table to your GitHub Step Summary, and fail CI if a reachable actively exploited bug (CISA KEV / 24h ENISA trigger) appears:
+Drop Klarsift into any JS/TS, Python, Go, or Rust repo (including hybrid monorepos) to generate `sbom.cdx.json`, `vex.openvex.json`, and `annex-vii-draft.md` on every PR/release, post a Markdown table to your GitHub Step Summary, and fail CI if a reachable actively exploited bug (CISA KEV / 24h ENISA trigger) appears:
 
 ```yaml
 name: EU CRA Readiness & OpenVEX
@@ -52,11 +52,11 @@ on:
     types: [published]
 
 jobs:
-  vexline-cra:
+  klarsift-cra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mmalinovski/vexline/action@v1
+      - uses: mmalinovski/klarsift/action@v1
         with:
           fail-on-kev: "true"
           upload-artifacts: "true"
@@ -66,10 +66,10 @@ jobs:
 
 ```bash
 # Scan any local JS/TS, Python, Go, or Rust repository (zero install required)
-npx vexline scan .
+npx klarsift scan .
 
 # Fail CI on reachable 24-hour ENISA KEV triggers and save all compliance files
-npx vexline scan . --out ./cra-bundle --fail-on-kev
+npx klarsift scan . --out ./cra-bundle --fail-on-kev
 ```
 
 Generated artifacts in `./cra-bundle/`:
@@ -83,7 +83,7 @@ Generated artifacts in `./cra-bundle/`:
 Add a live EU CRA badge for any scanned public GitHub repo:
 
 ```markdown
-[![Vexline EU CRA Readiness](https://vexline-production.up.railway.app/api/badge/OWNER/REPO)](https://vexline-production.up.railway.app/report/OWNER/REPO)
+[![Klarsift EU CRA Readiness](https://klarsift.up.railway.app/api/badge/OWNER/REPO)](https://klarsift.up.railway.app/report/OWNER/REPO)
 ```
 
 ---
@@ -100,12 +100,12 @@ Add a live EU CRA badge for any scanned public GitHub repo:
 
 ## Monorepo Architecture
 
-- `packages/cli` (`vexline`) — Standalone CLI binary (`vexline scan .`).
-- `packages/shared` (`@vexline/shared`) — Shared Zod schemas, strict GitHub URL allowlist validator, OpenVEX types, and `SECURITY.md` / `security.txt` / Annex VII generators.
-- `action/action.yml` — Self-contained composite GitHub Action (`mmalinovski/vexline/action@v1`).
-- `apps/worker` (`@vexline/worker`) — Stateless Fastify scanner service (`:4001`).
-- `apps/web` (`@vexline/web`) — Next.js 15 App Router UI + SSE real-time updates (`/api/events`) + SVG badges (`/api/badge/[owner]/[repo]`) + dynamic OpenGraph cards.
-- `supabase/schema.sql` — PostgreSQL schema with RLS for Supabase cloud persistence (falls back to `.vexline-data/` locally).
+- `packages/cli` (`klarsift`) — Standalone CLI binary (`klarsift scan .`).
+- `packages/shared` (`@klarsift/shared`) — Shared Zod schemas, strict GitHub URL allowlist validator, OpenVEX types, and `SECURITY.md` / `security.txt` / Annex VII generators.
+- `action/action.yml` — Self-contained composite GitHub Action (`mmalinovski/klarsift/action@v1`).
+- `apps/worker` (`@klarsift/worker`) — Stateless Fastify scanner service (`:4001`).
+- `apps/web` (`@klarsift/web`) — Next.js 15 App Router UI + SSE real-time updates (`/api/events`) + SVG badges (`/api/badge/[owner]/[repo]`) + dynamic OpenGraph cards.
+- `supabase/schema.sql` — PostgreSQL schema with RLS for Supabase cloud persistence (falls back to `.klarsift-data/` locally).
 
 ## Local Development
 

@@ -7,9 +7,9 @@ import { getSessionContext } from "@/lib/cloud-auth";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Cloud Beta Sign In — Vexline 10-Year EU CRA Release Vault",
+  title: "Cloud Beta Sign In — Klarsift 10-Year EU CRA Release Vault",
   description:
-    "Sign in or create a free Vexline Cloud Beta workspace for zero-source-code 10-Year EU CRA release archiving and daily 24h ENISA KEV Watch.",
+    "Sign in or create a free Klarsift Cloud Beta workspace for zero-source-code 10-Year EU CRA release archiving and daily 24h ENISA KEV Watch.",
 };
 
 export default async function CloudLoginPage() {

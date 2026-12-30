@@ -11,9 +11,9 @@ import {
   Search,
   XCircle,
 } from "lucide-react";
-import type { ScanReport } from "@vexline/shared";
+import type { ScanReport } from "@klarsift/shared";
 import { humanizeError } from "@/lib/errors";
-import type { VexlineEvent } from "@/lib/events";
+import type { KlarsiftEvent } from "@/lib/events";
 import { useLiveEvents } from "@/lib/use-live-events";
 import { Spinner } from "./Spinner";
 import { InfoTip } from "./InfoTip";
@@ -230,7 +230,7 @@ export function BenchmarkTable({ initialRows }: { initialRows: BenchmarkRowItem[
 
   // Event-driven real-time updates via Server-Sent Events (/api/events)
   const handleLiveEvent = useCallback(
-    (event: VexlineEvent) => {
+    (event: KlarsiftEvent) => {
       if (event.type === "connected") return;
       const k = rowKey(event.owner, event.repo);
 

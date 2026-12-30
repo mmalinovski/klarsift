@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Cookie, Lock, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Privacy & Cookie Policy (EU GDPR) — Vexline",
+  title: "Privacy & Cookie Policy (EU GDPR) — Klarsift",
   description:
-    "Plain-English GDPR Privacy Notice and Zero-Cookie policy for Vexline. Zero tracking cookies, zero ad pixels, minimal data processing.",
+    "Plain-English GDPR Privacy Notice and Zero-Cookie policy for Klarsift. Zero tracking cookies, zero ad pixels, minimal data processing.",
 };
 
 export default function PrivacyPage() {
@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           Privacy &amp; Cookie Policy
         </h1>
         <p className="text-sm text-slate-400">
-          Last updated: December 26, 2026 · Plain-English summary of what Vexline collects (almost
+          Last updated: December 26, 2026 · Plain-English summary of what Klarsift collects (almost
           nothing) and your rights under Regulation (EU) 2016/679 (GDPR).
         </p>
       </header>
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
               Zero tracking cookies — no cookie banner needed
             </h2>
             <p className="text-xs leading-relaxed text-slate-300">
-              Vexline does <strong>not</strong> set tracking cookies, advertising pixels, or
+              Klarsift does <strong>not</strong> set tracking cookies, advertising pixels, or
               third-party analytics scripts (no Google Analytics, Meta Pixel, or cross-site
               trackers). The only value ever stored in your browser is a single optional{" "}
               <code className="font-mono text-sky-300">localStorage</code> key (
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
               from a report page) the public GitHub repository URL you were viewing.
               <br />
               <strong className="text-slate-300">Purpose &amp; Legal Basis:</strong> Solely to send
-              you Vexline Cloud Beta early-access invites and setup updates, based on your explicit
+              you Klarsift Cloud Beta early-access invites and setup updates, based on your explicit
               consent (GDPR Art. 6(1)(a)). We never sell or share your email with third parties.
               <br />
               <strong className="text-slate-300">Retention:</strong> Kept until you withdraw consent
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
               C. Public GitHub Repository Scans
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              When you scan a public GitHub repository, Vexline performs a read-only shallow clone
+              When you scan a public GitHub repository, Klarsift performs a read-only shallow clone
               into an isolated temporary folder, builds the CycloneDX SBOM, reachability metrics,
               and OpenVEX draft, and immediately deletes the cloned source files. Public scan
               summaries and compliance artifacts are cached to serve shareable reports and the
@@ -107,7 +107,7 @@ export default function PrivacyPage() {
           2. Hosting &amp; infrastructure providers
         </h2>
         <p className="text-xs leading-relaxed text-slate-400">
-          Vexline runs on a minimal set of infrastructure providers:
+          Klarsift runs on a minimal set of infrastructure providers:
         </p>
         <ul className="list-disc space-y-1.5 pl-5 text-xs text-slate-400">
           <li>
@@ -152,7 +152,7 @@ export default function PrivacyPage() {
               Data controller &amp; deletion requests
             </h2>
             <p>
-              Vexline is maintained as an independent open-source project based in Prague, Czech
+              Klarsift is maintained as an independent open-source project based in Prague, Czech
               Republic (EU). To request deletion of your waitlist email or ask any privacy question:
             </p>
             <ul className="list-disc space-y-1 pl-4 text-slate-300">
@@ -167,16 +167,16 @@ export default function PrivacyPage() {
               <li>
                 GitHub:{" "}
                 <a
-                  href="https://github.com/mmalinovski/vexline/issues"
+                  href="https://github.com/mmalinovski/klarsift/issues"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sky-400 hover:underline"
                 >
-                  github.com/mmalinovski/vexline/issues
+                  github.com/mmalinovski/klarsift/issues
                 </a>{" "}
                 (or private report via{" "}
                 <a
-                  href="https://github.com/mmalinovski/vexline/security/advisories/new"
+                  href="https://github.com/mmalinovski/klarsift/security/advisories/new"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sky-400 hover:underline"

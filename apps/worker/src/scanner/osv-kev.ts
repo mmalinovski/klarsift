@@ -1,4 +1,4 @@
-import { CURATED_CVE_SYMBOLS, type VulnerabilityEntry } from "@vexline/shared";
+import { CURATED_CVE_SYMBOLS, type VulnerabilityEntry } from "@klarsift/shared";
 import type { RawCdxComponent } from "./sbom.js";
 
 let cachedKevSet: Set<string> | null = null;

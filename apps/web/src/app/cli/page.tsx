@@ -5,9 +5,9 @@ import { CopyCodeCard } from "@/components/CopyCodeCard";
 import { WaitlistBar } from "@/components/WaitlistBar";
 
 export const metadata: Metadata = {
-  title: "CLI & 5-Line GitHub Action — Vexline EU CRA Automation",
+  title: "CLI & 5-Line GitHub Action — Klarsift EU CRA Automation",
   description:
-    "Run Vexline locally via CLI or add our 5-line GitHub Action to generate BSI CycloneDX 1.7 SBOMs, OpenVEX v0.2.0 files, Annex VII drafts, and 24h ENISA KEV checks automatically.",
+    "Run Klarsift locally via CLI or add our 5-line GitHub Action to generate BSI CycloneDX 1.7 SBOMs, OpenVEX v0.2.0 files, Annex VII drafts, and 24h ENISA KEV checks automatically.",
 };
 
 const GITHUB_ACTION_YAML = `name: EU CRA Readiness & OpenVEX
@@ -17,20 +17,20 @@ on:
     types: [published]
 
 jobs:
-  vexline-cra:
+  klarsift-cra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mmalinovski/vexline/action@v1
+      - uses: mmalinovski/klarsift/action@v1
         with:
           fail-on-kev: "true"
           upload-artifacts: "true"`;
 
 const CLI_USAGE = `# Scan any local JS/TS, Python, Go, Rust, or hybrid repo (zero install needed)
-npx vexline scan .
+npx klarsift scan .
 
 # Fail CI if a reachable actively exploited bug (24h ENISA trigger) is found
-npx vexline scan . --out ./cra-bundle --fail-on-kev
+npx klarsift scan . --out ./cra-bundle --fail-on-kev
 
 # Files generated in ./cra-bundle/:
 #   sbom.cdx.json       -> EU-ready CycloneDX 1.7 SBOM with SHA-512 hashes
@@ -46,7 +46,7 @@ export default function CliPage() {
           Open-Source CLI &amp; CI Gate
         </p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">
-          Run Vexline locally or drop it into GitHub Actions in 5 lines
+          Run Klarsift locally or drop it into GitHub Actions in 5 lines
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
           No more duct-taping 4 different SBOM and vulnerability scripts together. One command
@@ -59,7 +59,7 @@ export default function CliPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <CopyCodeCard
           icon={<Terminal className="h-4 w-4 text-sky-400" aria-hidden="true" />}
-          title="Local CLI (vexline)"
+          title="Local CLI (klarsift)"
           subtitle="Runs straight on your source files without executing untrusted install scripts."
           code={CLI_USAGE}
           copyLabel="CLI commands"
@@ -113,7 +113,7 @@ export default function CliPage() {
 
         <div className="rounded-xl border border-sky-500/30 bg-sky-950/15 p-5 sm:p-6">
           <div className="font-mono text-xs uppercase tracking-wider text-sky-400">
-            Vexline Cloud (Early Access)
+            Klarsift Cloud (Early Access)
           </div>
           <h2 className="mt-1 text-lg font-semibold text-slate-100">
             10-Year Release Vault &amp; 24h ENISA Watch

@@ -12,7 +12,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[vexline] Page error boundary caught:", error);
+    console.error("[klarsift] Page error boundary caught:", error);
   }, [error]);
 
   return (

@@ -389,15 +389,15 @@ export function CloudDashboard() {
   const openAlerts = data.alerts.filter((a) => a.status === "open");
   const openKevs = openAlerts.filter((a) => a.is_kev);
 
-  const sampleCliCmd = `VEXLINE_API_KEY="${newlyCreatedSecret || "vx_live_YOUR_KEY"}" npx vexline scan . --upload --redact-paths --project "${data.org.slug}/my-service" --tag v1.0.0`;
+  const sampleCliCmd = `KLARSIFT_API_KEY="${newlyCreatedSecret || "ks_live_YOUR_KEY"}" npx klarsift scan . --upload --redact-paths --project "${data.org.slug}/my-service" --tag v1.0.0`;
 
-  const sampleGhAction = `- uses: mmalinovski/vexline/action@v1
+  const sampleGhAction = `- uses: mmalinovski/klarsift/action@v1
   with:
     fail-on-kev: "true"
     upload-to-vault: "true"
     redact-paths: "true"
     release-tag: \${{ github.ref_name }}
-    api-key: \${{ secrets.VEXLINE_API_KEY }}`;
+    api-key: \${{ secrets.KLARSIFT_API_KEY }}`;
 
   return (
     <div className="space-y-6">
@@ -698,7 +698,7 @@ export function CloudDashboard() {
                 Zero active KEV or critical alerts across archived releases
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                Vexline checks every locked release’s reachable open-source packages against live
+                Klarsift checks every locked release’s reachable open-source packages against live
                 CISA KEV &amp; OSV.dev every 6 hours — without ever cloning your source code.
               </p>
             </div>
@@ -796,7 +796,7 @@ export function CloudDashboard() {
           <div className="space-y-4 rounded-2xl border border-slate-800 bg-[#10131b] p-5">
             <h2 className="text-base font-semibold text-slate-100">Scoped CI Upload Keys</h2>
             <p className="text-xs text-slate-400">
-              Add a key as <code className="text-sky-300">VEXLINE_API_KEY</code> in GitHub Actions,
+              Add a key as <code className="text-sky-300">KLARSIFT_API_KEY</code> in GitHub Actions,
               GitLab CI, Bitbucket, or Jenkins. Keys only permit uploading compliance metadata — no
               repo access.
             </p>

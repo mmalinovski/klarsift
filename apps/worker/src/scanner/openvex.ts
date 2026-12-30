@@ -1,4 +1,4 @@
-import type { OpenVexDocument, PackageFinding } from "@vexline/shared";
+import type { OpenVexDocument, PackageFinding } from "@klarsift/shared";
 
 export function buildOpenVexDocument(
   owner: string,
@@ -22,13 +22,13 @@ export function buildOpenVexDocument(
   );
 
   const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "https://vexline-production.up.railway.app"
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app"
   ).replace(/\/+$/, "");
 
   return {
     "@context": "https://openvex.dev/ns/v0.2.0",
     "@id": `${appUrl}/api/report/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}?format=vex&commit=${commitSha.slice(0, 12)}`,
-    author: "Vexline Automated Reachability Analyzer (draft — human sign-off recommended)",
+    author: "Klarsift Automated Reachability Analyzer (draft — human sign-off recommended)",
     timestamp: new Date().toISOString(),
     version: 1,
     statements,

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@vexline/shared";
+import { parseGitHubRepoInput, ScanRequestSchema, type ScanPayload } from "@klarsift/shared";
 import { getCachedReport, markScanInFlight, saveScanPayload } from "@/lib/store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { humanizeError } from "@/lib/errors";
@@ -47,8 +47,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const workerUrl = process.env.VEXLINE_WORKER_URL || "http://localhost:4001";
-  const workerKey = process.env.VEXLINE_WORKER_API_KEY || "dev-vexline-local-key";
+  const workerUrl =
+    process.env.KLARSIFT_WORKER_URL || process.env.VEXLINE_WORKER_URL || "http://localhost:4001";
+  const workerKey =
+    process.env.KLARSIFT_WORKER_API_KEY ||
+    process.env.VEXLINE_WORKER_API_KEY ||
+    "dev-klarsift-local-key";
 
   markScanInFlight(repoInfo.owner, repoInfo.repo, "running");
 
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-vexline-key": workerKey,
+        "x-klarsift-key": workerKey,
       },
       body: JSON.stringify({ repoUrl: repoInfo.normalizedUrl }),
       signal: AbortSignal.timeout(210_000),

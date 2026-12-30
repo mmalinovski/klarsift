@@ -11,7 +11,7 @@ const GO_SKIP_DIRS = new Set([
   "docs",
   "examples",
   ".github",
-  "vexline-out",
+  "klarsift-out",
 ]);
 
 const RUST_SKIP_DIRS = new Set([
@@ -23,7 +23,7 @@ const RUST_SKIP_DIRS = new Set([
   "examples",
   "docs",
   ".github",
-  "vexline-out",
+  "klarsift-out",
 ]);
 
 const RUST_BUILTINS = new Set([

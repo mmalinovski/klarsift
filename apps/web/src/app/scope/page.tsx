@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ScopeChecker } from "@/components/ScopeChecker";
 
 export const metadata: Metadata = {
-  title: "60-Second EU CRA Scope Checker — Vexline",
+  title: "60-Second EU CRA Scope Checker — Klarsift",
   description:
     "Find out in 4 quick questions whether the EU Cyber Resilience Act applies to your self-hosted Docker software, Electron app, mobile app, browser extension, or open-source project.",
 };

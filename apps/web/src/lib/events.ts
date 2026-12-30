@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
-import type { ScanReport } from "@vexline/shared";
+import type { ScanReport } from "@klarsift/shared";
 
-export type VexlineEvent =
+export type KlarsiftEvent =
   | {
       type: "connected";
       timestamp: string;
@@ -28,16 +28,16 @@ export type VexlineEvent =
     };
 
 const globalBus = globalThis as unknown as {
-  __vexlineEventBus?: EventEmitter;
+  __klarsiftEventBus?: EventEmitter;
 };
 
 function getEventBus(): EventEmitter {
-  if (!globalBus.__vexlineEventBus) {
+  if (!globalBus.__klarsiftEventBus) {
     const emitter = new EventEmitter();
     emitter.setMaxListeners(200);
-    globalBus.__vexlineEventBus = emitter;
+    globalBus.__klarsiftEventBus = emitter;
   }
-  return globalBus.__vexlineEventBus;
+  return globalBus.__klarsiftEventBus;
 }
 
 export function stripReportForBroadcast(report: ScanReport): ScanReport {
@@ -48,11 +48,11 @@ export function stripReportForBroadcast(report: ScanReport): ScanReport {
   };
 }
 
-export function emitVexlineEvent(event: VexlineEvent): void {
+export function emitKlarsiftEvent(event: KlarsiftEvent): void {
   getEventBus().emit("event", event);
 }
 
-export function subscribeVexlineEvents(listener: (event: VexlineEvent) => void): () => void {
+export function subscribeKlarsiftEvents(listener: (event: KlarsiftEvent) => void): () => void {
   const bus = getEventBus();
   bus.on("event", listener);
   return () => {

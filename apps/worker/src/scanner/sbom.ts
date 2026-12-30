@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { BsiSbomCheck } from "@vexline/shared";
+import type { BsiSbomCheck } from "@klarsift/shared";
 
 const execFileAsync = promisify(execFile);
 

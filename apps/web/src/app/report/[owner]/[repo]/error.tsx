@@ -12,7 +12,7 @@ export default function ReportError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[vexline] Report page error:", error);
+    console.error("[klarsift] Report page error:", error);
   }, [error]);
 
   return (

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { WaitlistRequestSchema } from "@vexline/shared";
+import { WaitlistRequestSchema } from "@klarsift/shared";
 import { saveWaitlistLead } from "@/lib/store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const globalWaitlist = globalThis as unknown as {
-  __vexlineSeenWaitlistEmails?: Set<string>;
+  __klarsiftSeenWaitlistEmails?: Set<string>;
 };
-const seenEmails = (globalWaitlist.__vexlineSeenWaitlistEmails ??= new Set<string>());
+const seenEmails = (globalWaitlist.__klarsiftSeenWaitlistEmails ??= new Set<string>());
 
 export async function POST(request: Request) {
   const limit = checkRateLimit("waitlist", getClientIp(request), 10, 60 * 60 * 1000);

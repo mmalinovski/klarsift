@@ -176,7 +176,7 @@ const PY_SKIP_DIRS = new Set([
   "examples",
   "migrations",
   ".github",
-  "vexline-out",
+  "klarsift-out",
 ]);
 
 export function mapPyPiPackageToModules(pypiName: string): string[] {

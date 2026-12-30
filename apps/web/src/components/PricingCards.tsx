@@ -118,7 +118,7 @@ export function PricingCards() {
           <InfoTip
             label="How does 0% Source Code Uploaded work?"
             title="Zero-Source-Code Architecture"
-            text="The CLI scans inside your own CI runner and throws away your source code before syncing. Only your open-source dependency list (SBOM) and vulnerability status are archived in Vexline Cloud."
+            text="The CLI scans inside your own CI runner and throws away your source code before syncing. Only your open-source dependency list (SBOM) and vulnerability status are archived in Klarsift Cloud."
           />
         </span>
       </div>
@@ -146,7 +146,7 @@ export function PricingCards() {
               "JS/TS, Python, Go, Rust & Java zero-install reachability",
               "BSI TR-03183-2 CycloneDX 1.7 SBOM + OpenVEX v0.2.0",
               "Annex VII Technical File & 24h ENISA Filing Pack drafts",
-              "Local CLI (npx vexline) & 5-line GitHub Action (--fail-on-kev)",
+              "Local CLI (npx klarsift) & 5-line GitHub Action (--fail-on-kev)",
               "Live embeddable README CRA SVG badge",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2">
@@ -387,7 +387,7 @@ export function PricingCards() {
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Enterprise plans start at €999/month for banks, exchanges, and regulated manufacturers
-            who run Vexline Vault inside their own private VPC/Docker network (zero outbound data),
+            who run Klarsift Vault inside their own private VPC/Docker network (zero outbound data),
             plus Annex III/IV notified-body packs and custom SLA.
           </p>
         </div>

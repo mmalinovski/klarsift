@@ -1,25 +1,25 @@
-# vexline
+# klarsift
 
 Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for **JavaScript/TypeScript, Python, Go, and Rust** repositories (including hybrid monorepos).
 
-- **Web Scanner & 100-Repo Live Benchmark:** https://vexline-production.up.railway.app
-- **Cloud Beta Pricing:** https://vexline-production.up.railway.app/pricing
-- **Source & GitHub Action:** https://github.com/mmalinovski/vexline
+- **Web Scanner & 100-Repo Live Benchmark:** https://klarsift.up.railway.app
+- **Cloud Beta Pricing:** https://klarsift.up.railway.app/pricing
+- **Source & GitHub Action:** https://github.com/mmalinovski/klarsift
 
 ## Quickstart
 
 ```bash
 # Scan the current JS/TS, Python, Go, or Rust repo (zero install required)
-npx vexline scan .
+npx klarsift scan .
 
 # Fail CI if a reachable CISA KEV (24h ENISA Article 14 trigger) is detected
-npx vexline scan . --out ./cra-bundle --fail-on-kev
+npx klarsift scan . --out ./cra-bundle --fail-on-kev
 
 # Lock a confidential release in your 10-Year EU CRA Vault (0% source code uploaded)
-VEXLINE_API_KEY="vx_live_..." npx vexline scan . --upload --redact-paths --tag v1.0.0
+KLARSIFT_API_KEY="ks_live_..." npx klarsift scan . --upload --redact-paths --tag v1.0.0
 ```
 
-## Generated Files (`./vexline-out/`)
+## Generated Files (`./klarsift-out/`)
 
 | File | Purpose |
 |---|---|
@@ -32,7 +32,7 @@ VEXLINE_API_KEY="vx_live_..." npx vexline scan . --upload --redact-paths --tag v
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: mmalinovski/vexline/action@v1
+- uses: mmalinovski/klarsift/action@v1
   with:
     fail-on-kev: "true"
     upload-artifacts: "true"

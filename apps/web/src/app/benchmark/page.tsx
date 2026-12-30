@@ -6,7 +6,7 @@ import { WaitlistBar } from "@/components/WaitlistBar";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "State of Self-Hosted EU CRA Benchmark — Vexline",
+  title: "State of Self-Hosted EU CRA Benchmark — Klarsift",
   description:
     "Live EU Cyber Resilience Act readiness benchmark across 115 popular self-hosted JS/TS, Python, Go, Rust & Java repositories: SBOM coverage, reachable vs. false-alarm CVEs, and security hygiene.",
 };

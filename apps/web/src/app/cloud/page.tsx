@@ -6,7 +6,7 @@ import { getSessionContext } from "@/lib/cloud-auth";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Cloud Vault — Vexline 10-Year EU CRA Archive & 24h KEV Watch",
+  title: "Cloud Vault — Klarsift 10-Year EU CRA Archive & 24h KEV Watch",
   description:
     "Manage your Zero-Source-Code 10-Year EU CRA Release Vault, daily 24h ENISA KEV Watch, CI API keys, unlimited team invites, and Slack/email alerts.",
 };

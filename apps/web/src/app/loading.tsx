@@ -8,7 +8,7 @@ export default function Loading() {
       className="flex min-h-[45vh] flex-col items-center justify-center gap-3 text-center"
     >
       <Spinner size="lg" label="Loading page" />
-      <p className="text-sm text-slate-400">Loading Vexline...</p>
+      <p className="text-sm text-slate-400">Loading Klarsift...</p>
     </div>
   );
 }

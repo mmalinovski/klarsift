@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { VexlineEvent } from "./events";
+import type { KlarsiftEvent } from "./events";
 
 export type LiveConnectionState = "connecting" | "connected" | "reconnecting";
 
-export function useLiveEvents(onEvent: (event: VexlineEvent) => void): LiveConnectionState {
+export function useLiveEvents(onEvent: (event: KlarsiftEvent) => void): LiveConnectionState {
   const [state, setState] = useState<LiveConnectionState>("connecting");
   const handlerRef = useRef(onEvent);
 
@@ -28,7 +28,7 @@ export function useLiveEvents(onEvent: (event: VexlineEvent) => void): LiveConne
 
       const handleIncoming = (raw: MessageEvent<string>) => {
         try {
-          const parsed = JSON.parse(raw.data) as VexlineEvent;
+          const parsed = JSON.parse(raw.data) as KlarsiftEvent;
           if (parsed.type === "connected") {
             setState("connected");
           }

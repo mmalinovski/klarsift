@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { parseGitHubRepoInput } from "@vexline/shared";
+import { parseGitHubRepoInput } from "@klarsift/shared";
 import { getCachedReport } from "@/lib/store";
 import { ReportCockpit } from "@/components/ReportCockpit";
 import { ScanOnDemand } from "@/components/ScanOnDemand";
@@ -15,18 +15,18 @@ export async function generateMetadata({
   const raw = await params;
   const validated = parseGitHubRepoInput(`${raw.owner}/${raw.repo}`);
   if (!validated) {
-    return { title: "Repository Not Found | Vexline" };
+    return { title: "Repository Not Found | Klarsift" };
   }
   const { owner, repo } = validated;
   const cached = await getCachedReport(owner, repo, true);
   if (cached) {
     return {
-      title: `${owner}/${repo} — ${cached.metrics.noiseReductionPct}% CVE Noise Cut | Vexline CRA Report`,
+      title: `${owner}/${repo} — ${cached.metrics.noiseReductionPct}% CVE Noise Cut | Klarsift CRA Report`,
       description: `EU CRA Readiness Report for ${owner}/${repo}: ${cached.metrics.rawVulnCount} raw CVEs pruned to ${cached.metrics.reachableVulnCount} reachable, BSI TR-03183-2 SBOM score ${cached.bsiCheck.score}%.`,
     };
   }
   return {
-    title: `${owner}/${repo} — EU CRA Readiness Report | Vexline`,
+    title: `${owner}/${repo} — EU CRA Readiness Report | Klarsift`,
   };
 }
 

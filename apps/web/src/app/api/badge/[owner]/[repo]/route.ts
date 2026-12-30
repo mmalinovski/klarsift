@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseGitHubRepoInput } from "@vexline/shared";
+import { parseGitHubRepoInput } from "@klarsift/shared";
 import { getCachedReport } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export async function GET(
   const rawParams = await context.params;
   const validated = parseGitHubRepoInput(`${rawParams.owner}/${rawParams.repo}`);
   if (!validated) {
-    const invalidSvg = renderBadgeSvg("Vexline EU CRA", "invalid repo", "#64748b");
+    const invalidSvg = renderBadgeSvg("Klarsift EU CRA", "invalid repo", "#64748b");
     return new NextResponse(invalidSvg, {
       status: 400,
       headers: {
@@ -74,7 +74,7 @@ export async function GET(
 
   const report = await getCachedReport(owner, repo, true);
 
-  let label = "Vexline EU CRA";
+  let label = "Klarsift EU CRA";
   let message = "not scanned";
   let color = "#64748b";
 

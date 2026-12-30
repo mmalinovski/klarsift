@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateEnisaArticle14Pack, type ScanReport } from "@vexline/shared";
+import { generateEnisaArticle14Pack, type ScanReport } from "@klarsift/shared";
 import { getSessionContext, supaJson } from "@/lib/cloud-auth";
 import { downloadVaultArtifactGzip } from "@/lib/kev-watch";
 
@@ -45,8 +45,8 @@ export async function GET(
     return new NextResponse(content, {
       headers: {
         "Content-Type": "application/vnd.cyclonedx+json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="vexline-${safeTag}-sbom.cdx.json"`,
-        "X-Vexline-SHA256": rel.sbom_sha256,
+        "Content-Disposition": `attachment; filename="klarsift-${safeTag}-sbom.cdx.json"`,
+        "X-Klarsift-SHA256": rel.sbom_sha256,
       },
     });
   }
@@ -57,8 +57,8 @@ export async function GET(
     return new NextResponse(content, {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="vexline-${safeTag}.openvex.json"`,
-        "X-Vexline-SHA256": rel.vex_sha256,
+        "Content-Disposition": `attachment; filename="klarsift-${safeTag}.openvex.json"`,
+        "X-Klarsift-SHA256": rel.vex_sha256,
       },
     });
   }
@@ -69,8 +69,8 @@ export async function GET(
     return new NextResponse(content, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="vexline-${safeTag}-annex-vii.md"`,
-        "X-Vexline-SHA256": rel.annex_sha256,
+        "Content-Disposition": `attachment; filename="klarsift-${safeTag}-annex-vii.md"`,
+        "X-Klarsift-SHA256": rel.annex_sha256,
       },
     });
   }
@@ -83,7 +83,7 @@ export async function GET(
     return new NextResponse(pack.fullMarkdown, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="vexline-${safeTag}-enisa-article14-pack.md"`,
+        "Content-Disposition": `attachment; filename="klarsift-${safeTag}-enisa-article14-pack.md"`,
       },
     });
   }

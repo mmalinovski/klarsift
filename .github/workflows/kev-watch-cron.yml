@@ -10,14 +10,14 @@ jobs:
   kev-watch:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Vexline Zero-Clone KEV Watch Sweep
+      - name: Trigger Klarsift Zero-Clone KEV Watch Sweep
         env:
-          VEXLINE_CRON_SECRET: ${{ secrets.VEXLINE_CRON_SECRET }}
+          KLARSIFT_CRON_SECRET: ${{ secrets.KLARSIFT_CRON_SECRET || secrets.VEXLINE_CRON_SECRET }}
         run: |
-          if [ -z "$VEXLINE_CRON_SECRET" ]; then
-            echo "VEXLINE_CRON_SECRET not set yet — skipping scheduled sweep."
+          if [ -z "$KLARSIFT_CRON_SECRET" ]; then
+            echo "KLARSIFT_CRON_SECRET not set yet — skipping scheduled sweep."
             exit 0
           fi
           curl -fsSL -X POST \
-            -H "x-vexline-cron-secret: $VEXLINE_CRON_SECRET" \
-            "https://vexline-production.up.railway.app/api/internal/cron/kev-watch"
+            -H "x-klarsift-cron-secret: $KLARSIFT_CRON_SECRET" \
+            "https://klarsift.up.railway.app/api/internal/cron/kev-watch"

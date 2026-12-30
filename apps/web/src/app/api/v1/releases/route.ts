@@ -96,7 +96,7 @@ export async function POST(request: Request) {
       const apiAuth = await authenticateApiKey(authHeader);
       if (!apiAuth) {
         return NextResponse.json(
-          { error: "Invalid or revoked Vexline API key." },
+          { error: "Invalid or revoked Klarsift API key." },
           { status: 401 }
         );
       }
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       const ctx = await getSessionContext();
       if (!ctx) {
         return NextResponse.json(
-          { error: "Authorization header (Bearer vx_live_...) required." },
+          { error: "Authorization header (Bearer ks_live_...) required." },
           { status: 401 }
         );
       }

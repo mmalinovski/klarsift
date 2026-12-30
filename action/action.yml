@@ -1,5 +1,5 @@
-name: "Vexline EU CRA Readiness & OpenVEX Gate"
-description: "Generate BSI TR-03183-2 CycloneDX 1.7 SBOM, run zero-install JS/TS/Python/Go/Rust reachability, export OpenVEX v0.2.0 + Annex VII draft, and gate on 24h ENISA KEV triggers."
+name: "Klarsift EU CRA Readiness & OpenVEX Gate"
+description: "Generate BSI TR-03183-2 CycloneDX 1.7 SBOM, run zero-install JS/TS/Python/Go/Rust/Java reachability, export OpenVEX v0.2.0 + Annex VII draft, and gate on 24h ENISA KEV triggers."
 branding:
   icon: "shield"
   color: "blue"
@@ -12,7 +12,7 @@ inputs:
   output-dir:
     description: "Directory where sbom.cdx.json, vex.openvex.json, and annex-vii-draft.md are written"
     required: false
-    default: "vexline-out"
+    default: "klarsift-out"
   fail-on-kev:
     description: "Fail the workflow if a reachable CISA KEV (24h ENISA trigger) is detected"
     required: false
@@ -26,7 +26,7 @@ inputs:
     required: false
     default: "true"
   upload-to-vault:
-    description: "Lock release artifacts into Vexline 10-Year Immutable Vault (zero source code uploaded)"
+    description: "Lock release artifacts into Klarsift 10-Year Immutable Vault (zero source code uploaded)"
     required: false
     default: "false"
   redact-paths:
@@ -34,7 +34,7 @@ inputs:
     required: false
     default: "false"
   api-key:
-    description: "Vexline Cloud API key (vx_live_...) when upload-to-vault is true"
+    description: "Klarsift Cloud API key (ks_live_...) when upload-to-vault is true"
     required: false
     default: ""
   release-tag:
@@ -42,9 +42,9 @@ inputs:
     required: false
     default: ""
   cli-version:
-    description: "Pinned vexline npm version to run (defaults to 0.4.0)"
+    description: "Pinned klarsift npm version to run (defaults to 0.5.0)"
     required: false
-    default: "0.4.0"
+    default: "0.5.0"
   use-local:
     description: "Build and run CLI from this action repository instead of npm (used for self-CI)"
     required: false
@@ -58,7 +58,7 @@ runs:
       with:
         node-version: "22"
 
-    - name: Run Vexline CRA Scan
+    - name: Run Klarsift CRA Scan
       shell: bash
       env:
         INPUT_DIRECTORY: ${{ inputs.directory }}
@@ -68,7 +68,7 @@ runs:
         INPUT_UPLOAD_TO_VAULT: ${{ inputs.upload-to-vault }}
         INPUT_REDACT_PATHS: ${{ inputs.redact-paths }}
         INPUT_RELEASE_TAG: ${{ inputs.release-tag }}
-        VEXLINE_API_KEY: ${{ inputs.api-key }}
+        KLARSIFT_API_KEY: ${{ inputs.api-key }}
         INPUT_CLI_VERSION: ${{ inputs.cli-version }}
         INPUT_USE_LOCAL: ${{ inputs.use-local }}
         ACTION_ROOT: ${{ github.action_path }}
@@ -101,13 +101,13 @@ runs:
           )
           node "$ACTION_ROOT/../packages/cli/dist/cli.js" "${ARGS[@]}"
         else
-          npx --yes "vexline@${INPUT_CLI_VERSION}" "${ARGS[@]}"
+          npx --yes "klarsift@${INPUT_CLI_VERSION}" "${ARGS[@]}"
         fi
 
     - name: Upload CRA Compliance Artifacts
       if: always() && inputs.upload-artifacts == 'true'
       uses: actions/upload-artifact@v4
       with:
-        name: vexline-cra-bundle
+        name: klarsift-cra-bundle
         path: ${{ inputs.output-dir }}
         retention-days: 90

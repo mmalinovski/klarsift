@@ -1,9 +1,9 @@
 import {
-  emitVexlineEvent,
-  subscribeVexlineEvents,
-  type VexlineEvent,
+  emitKlarsiftEvent,
+  subscribeKlarsiftEvents,
+  type KlarsiftEvent,
 } from "@/lib/events";
-import type { ScanReport } from "@vexline/shared";
+import type { ScanReport } from "@klarsift/shared";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,10 +13,10 @@ const MAX_SSE_CLIENTS = 200;
 // Track external Supabase writes (e.g. CLI batch scripts or other instances)
 // only while at least one SSE client is connected.
 const globalWatcher = globalThis as unknown as {
-  __vexlineSseClients?: number;
-  __vexlineDbWatcher?: ReturnType<typeof setInterval> | null;
-  __vexlineLastSeenRowId?: string | null;
-  __vexlineLastSeenAt?: string | null;
+  __klarsiftSseClients?: number;
+  __klarsiftDbWatcher?: ReturnType<typeof setInterval> | null;
+  __klarsiftLastSeenRowId?: string | null;
+  __klarsiftLastSeenAt?: string | null;
 };
 
 async function pollExternalDbChanges() {
@@ -30,8 +30,8 @@ async function pollExternalDbChanges() {
       order: "created_at.desc",
       limit: "12",
     });
-    if (globalWatcher.__vexlineLastSeenAt) {
-      params.set("created_at", `gt.${globalWatcher.__vexlineLastSeenAt}`);
+    if (globalWatcher.__klarsiftLastSeenAt) {
+      params.set("created_at", `gt.${globalWatcher.__klarsiftLastSeenAt}`);
     }
 
     const res = await fetch(`${url}/rest/v1/vexline_scans?${params.toString()}`, {
@@ -65,29 +65,29 @@ async function pollExternalDbChanges() {
     if (rows.length === 0) return;
 
     // On first tick, just seed the watermark so we don't replay historical scans
-    if (!globalWatcher.__vexlineLastSeenAt) {
-      globalWatcher.__vexlineLastSeenAt = rows[0].created_at;
-      globalWatcher.__vexlineLastSeenRowId = rows[0].id;
+    if (!globalWatcher.__klarsiftLastSeenAt) {
+      globalWatcher.__klarsiftLastSeenAt = rows[0].created_at;
+      globalWatcher.__klarsiftLastSeenRowId = rows[0].id;
       return;
     }
 
     // Advance watermark to newest row
-    globalWatcher.__vexlineLastSeenAt = rows[0].created_at;
+    globalWatcher.__klarsiftLastSeenAt = rows[0].created_at;
 
     // Emit oldest-to-newest so UI sees transitions in chronological order
     for (const row of [...rows].reverse()) {
-      if (row.id === globalWatcher.__vexlineLastSeenRowId) continue;
+      if (row.id === globalWatcher.__klarsiftLastSeenRowId) continue;
       const ts = row.created_at || new Date().toISOString();
 
       if (row.status === "running") {
-        emitVexlineEvent({
+        emitKlarsiftEvent({
           type: "scan:started",
           owner: row.owner,
           repo: row.repo,
           timestamp: ts,
         });
       } else if (row.status === "failed") {
-        emitVexlineEvent({
+        emitKlarsiftEvent({
           type: "scan:failed",
           owner: row.owner,
           repo: row.repo,
@@ -97,7 +97,7 @@ async function pollExternalDbChanges() {
       } else if (row.status === "done") {
         const sum = row.summary_json;
         if (!sum?.metrics || !sum.hygiene || !sum.bsiCheck) continue;
-        emitVexlineEvent({
+        emitKlarsiftEvent({
           type: "scan:completed",
           owner: row.owner,
           repo: row.repo,
@@ -119,32 +119,32 @@ async function pollExternalDbChanges() {
         });
       }
     }
-    globalWatcher.__vexlineLastSeenRowId = rows[0].id;
+    globalWatcher.__klarsiftLastSeenRowId = rows[0].id;
   } catch {
     // Ignore transient DB poll errors
   }
 }
 
 function retainWatcher() {
-  globalWatcher.__vexlineSseClients = (globalWatcher.__vexlineSseClients || 0) + 1;
-  if (!globalWatcher.__vexlineDbWatcher) {
+  globalWatcher.__klarsiftSseClients = (globalWatcher.__klarsiftSseClients || 0) + 1;
+  if (!globalWatcher.__klarsiftDbWatcher) {
     void pollExternalDbChanges();
-    globalWatcher.__vexlineDbWatcher = setInterval(() => {
+    globalWatcher.__klarsiftDbWatcher = setInterval(() => {
       void pollExternalDbChanges();
     }, 8_000);
   }
 }
 
 function releaseWatcher() {
-  globalWatcher.__vexlineSseClients = Math.max(0, (globalWatcher.__vexlineSseClients || 1) - 1);
-  if (globalWatcher.__vexlineSseClients === 0 && globalWatcher.__vexlineDbWatcher) {
-    clearInterval(globalWatcher.__vexlineDbWatcher);
-    globalWatcher.__vexlineDbWatcher = null;
+  globalWatcher.__klarsiftSseClients = Math.max(0, (globalWatcher.__klarsiftSseClients || 1) - 1);
+  if (globalWatcher.__klarsiftSseClients === 0 && globalWatcher.__klarsiftDbWatcher) {
+    clearInterval(globalWatcher.__klarsiftDbWatcher);
+    globalWatcher.__klarsiftDbWatcher = null;
   }
 }
 
 export async function GET(request: Request) {
-  if ((globalWatcher.__vexlineSseClients || 0) >= MAX_SSE_CLIENTS) {
+  if ((globalWatcher.__klarsiftSseClients || 0) >= MAX_SSE_CLIENTS) {
     return new Response("Live stream capacity reached", {
       status: 503,
       headers: { "Retry-After": "10" },
@@ -157,7 +157,7 @@ export async function GET(request: Request) {
     start(controller) {
       let closed = false;
 
-      const send = (event: VexlineEvent) => {
+      const send = (event: KlarsiftEvent) => {
         if (closed) return;
         try {
           const payload = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
@@ -179,7 +179,7 @@ export async function GET(request: Request) {
       // Confirm live connection immediately
       send({ type: "connected", timestamp: new Date().toISOString() });
 
-      const unsubscribe = subscribeVexlineEvents(send);
+      const unsubscribe = subscribeKlarsiftEvents(send);
       retainWatcher();
       const heartbeat = setInterval(sendHeartbeat, 20_000);
 

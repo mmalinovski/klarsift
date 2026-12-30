@@ -1,5 +1,5 @@
 {
-  "name": "@vexline/web",
+  "name": "@klarsift/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@vexline/shared": "*",
+    "@klarsift/shared": "*",
     "lucide-react": "^0.469.0",
     "next": "^15.1.7",
     "react": "^19.0.0",

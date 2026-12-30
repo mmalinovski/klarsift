@@ -1,5 +1,5 @@
-Contact: https://github.com/mmalinovski/vexline/security/advisories/new
+Contact: https://github.com/mmalinovski/klarsift/security/advisories/new
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en
-Canonical: https://vexline-production.up.railway.app/.well-known/security.txt
-Policy: https://github.com/mmalinovski/vexline/blob/main/SECURITY.md
+Canonical: https://klarsift.up.railway.app/.well-known/security.txt
+Policy: https://github.com/mmalinovski/klarsift/blob/main/SECURITY.md

@@ -1,5 +1,5 @@
 {
-  "name": "@vexline/worker",
+  "name": "@klarsift/worker",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@cyclonedx/cdxgen": "^12.9.0",
-    "@vexline/shared": "*",
+    "@klarsift/shared": "*",
     "fastify": "^5.2.1",
     "typescript": "^5.7.3",
     "zod": "^3.24.2"

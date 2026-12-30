@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PricingCards } from "@/components/PricingCards";
 
 export const metadata: Metadata = {
-  title: "Pricing — Vexline EU CRA Open Source & Cloud Release Vault",
+  title: "Pricing — Klarsift EU CRA Open Source & Cloud Release Vault",
   description:
     "Free forever open-source CLI & GitHub Action. Transparent flat-rate Cloud Beta (€99–€299/mo) for 10-Year EU CRA Release Vaults and daily 24h ENISA KEV Watch across older shipped versions.",
 };

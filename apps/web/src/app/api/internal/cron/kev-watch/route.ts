@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   const expected =
     process.env.CRON_SECRET?.trim() || process.env.WORKER_API_KEY?.trim() || "";
   const provided =
+    request.headers.get("x-klarsift-cron-secret")?.trim() ||
     request.headers.get("x-vexline-cron-secret")?.trim() ||
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ||
     "";

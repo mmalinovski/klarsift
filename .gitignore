@@ -5,6 +5,9 @@ dist/
 out/
 .env
 .env.local
+.klarsift-data/
 .vexline-data/
+klarsift-out/
+vexline-out/
 *.log
 .DS_Store

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const workerUrl = process.env.VEXLINE_WORKER_URL || "http://127.0.0.1:4001";
+  const workerUrl = process.env.KLARSIFT_WORKER_URL || "http://127.0.0.1:4001";
   let workerOk = false;
   let workerMeta: Record<string, unknown> | undefined;
 
