@@ -209,15 +209,17 @@ export async function saveScanPayload(payload: ScanPayload): Promise<void> {
     // Ignore on read-only serverless filesystems
   }
 
-  // 2. Persist to Supabase (prefixed vexline_scans table + Storage bucket for large SBOMs)
+  // 2. Persist to Supabase (always gzip-offload SBOM to Storage to keep Postgres lean & free-tier friendly)
   const supa = getSupabaseConfig();
   if (supa) {
     const sbomSerialized = JSON.stringify(payload.sbom);
-    const storeInlineInDb = sbomSerialized.length <= 4 * 1024 * 1024;
-
-    if (!storeInlineInDb) {
-      await uploadGzippedSbomToStorage(supa, payload.report.owner, payload.report.repo, sbomSerialized);
-    }
+    const uploadedToStorage = await uploadGzippedSbomToStorage(
+      supa,
+      payload.report.owner,
+      payload.report.repo,
+      sbomSerialized
+    );
+    const storeInlineInDb = !uploadedToStorage && sbomSerialized.length <= 4 * 1024 * 1024;
 
     const baseRow = {
       id: payload.report.id,
