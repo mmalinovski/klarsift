@@ -2,8 +2,8 @@
 
 Zero-install **EU Cyber Resilience Act (CRA)** reachability scanner, **BSI TR-03183-2 CycloneDX 1.7 SBOM**, **OpenVEX v0.2.0**, and **Annex VII** technical dossier CLI for **JavaScript/TypeScript, Python, Go, Rust, and Java/Kotlin** repositories (including hybrid monorepos).
 
-- **Web Scanner & 115-Repo Live Benchmark:** https://klarsift.up.railway.app
-- **Cloud Beta Pricing:** https://klarsift.up.railway.app/pricing
+- **Web Scanner & 115-Repo Live Benchmark:** https://klarsift.com
+- **Cloud Beta Pricing:** https://klarsift.com/pricing
 - **Source & GitHub Action:** https://github.com/mmalinovski/klarsift
 
 ## Quickstart

@@ -903,7 +903,7 @@ export async function scanLocalDirectory(
 
   const vex: OpenVexDocument = {
     "@context": "https://openvex.dev/ns/v0.2.0",
-    "@id": `https://klarsift.up.railway.app/api/report/${encodeURIComponent(gitMeta.owner)}/${encodeURIComponent(gitMeta.repo)}?format=vex&commit=${gitMeta.commitSha.slice(0, 12)}`,
+    "@id": `https://klarsift.com/api/report/${encodeURIComponent(gitMeta.owner)}/${encodeURIComponent(gitMeta.repo)}?format=vex&commit=${gitMeta.commitSha.slice(0, 12)}`,
     author: "Klarsift CLI (draft — human sign-off recommended)",
     timestamp: new Date().toISOString(),
     version: 1,

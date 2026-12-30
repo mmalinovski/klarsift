@@ -1,17 +1,17 @@
 # Klarsift
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![EU CRA](https://img.shields.io/badge/EU%20CRA-Regulation%202024%2F2847-0284c7.svg)](https://klarsift.up.railway.app/scope)
-[![Klarsift EU CRA Readiness](https://klarsift.up.railway.app/api/badge/mmalinovski/klarsift)](https://klarsift.up.railway.app/report/mmalinovski/klarsift)
+[![EU CRA](https://img.shields.io/badge/EU%20CRA-Regulation%202024%2F2847-0284c7.svg)](https://klarsift.com/scope)
+[![Klarsift EU CRA Readiness](https://klarsift.com/api/badge/mmalinovski/klarsift)](https://klarsift.com/report/mmalinovski/klarsift)
 
 **Zero-install EU Cyber Resilience Act (CRA) reachability scanner, BSI TR-03183-2 CycloneDX 1.7 SBOM generator, OpenVEX v0.2.0 drafter, and 24-hour ENISA Article 14 filing pack for JavaScript/TypeScript, Python, Go & Rust software.**
 
 > **Docker Hardened Images & Chainguard clean your Linux base OS. Klarsift handles your app code** — pruning false-alarm CVEs directly from your JS/TS, Python, Go, and Rust imports without running `npm install`, `pip`, `go build`, or `cargo`, exporting EU-ready compliance artifacts in ~15 seconds.
 
-- **Instant Public Repo Scanner (no signup):** https://klarsift.up.railway.app
-- **Live 100-Repo Self-Hosted CRA Benchmark:** https://klarsift.up.railway.app/benchmark
-- **60-Second EU CRA Scope Checker:** https://klarsift.up.railway.app/scope
-- **Cloud Beta Pricing (Private Repos & 10-Year Archives):** https://klarsift.up.railway.app/pricing
+- **Instant Public Repo Scanner (no signup):** https://klarsift.com
+- **Live 100-Repo Self-Hosted CRA Benchmark:** https://klarsift.com/benchmark
+- **60-Second EU CRA Scope Checker:** https://klarsift.com/scope
+- **Cloud Beta Pricing (Private Repos & 10-Year Archives):** https://klarsift.com/pricing
 
 ---
 
@@ -83,7 +83,7 @@ Generated artifacts in `./cra-bundle/`:
 Add a live EU CRA badge for any scanned public GitHub repo:
 
 ```markdown
-[![Klarsift EU CRA Readiness](https://klarsift.up.railway.app/api/badge/OWNER/REPO)](https://klarsift.up.railway.app/report/OWNER/REPO)
+[![Klarsift EU CRA Readiness](https://klarsift.com/api/badge/OWNER/REPO)](https://klarsift.com/report/OWNER/REPO)
 ```
 
 ---

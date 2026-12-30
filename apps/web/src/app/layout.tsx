@@ -6,7 +6,7 @@ import { ToastProvider } from "@/components/ToastProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app"
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.com"
   ),
   title: "Klarsift — EU CRA Reachability, BSI SBOM & OpenVEX Autopilot",
   description:

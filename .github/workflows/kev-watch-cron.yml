@@ -20,4 +20,4 @@ jobs:
           fi
           curl -fsSL -X POST \
             -H "x-klarsift-cron-secret: $KLARSIFT_CRON_SECRET" \
-            "https://klarsift.up.railway.app/api/internal/cron/kev-watch"
+            "https://klarsift.com/api/internal/cron/kev-watch"

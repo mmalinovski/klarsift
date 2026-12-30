@@ -22,7 +22,7 @@ export function buildOpenVexDocument(
   );
 
   const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app"
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.com"
   ).replace(/\/+$/, "");
 
   return {

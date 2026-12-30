@@ -261,7 +261,7 @@ export function ReportCockpit({ report }: { report: ScanReport }) {
   const apiBase = `/api/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const safeGitHubUrl = `https://github.com/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const appOrigin =
-    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.up.railway.app";
+    process.env.NEXT_PUBLIC_APP_URL || "https://klarsift.com";
   const badgePath = `/api/badge/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const reportFullUrl = `${appOrigin}/report/${encodeURIComponent(report.owner)}/${encodeURIComponent(report.repo)}`;
   const badgeMarkdown = `[![Klarsift EU CRA Readiness](${appOrigin}${badgePath})](${reportFullUrl})`;

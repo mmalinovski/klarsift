@@ -90,7 +90,7 @@ function parseArgs(argv: string[]) {
   let apiUrl =
     process.env.KLARSIFT_API_URL ||
     process.env.VEXLINE_API_URL ||
-    "https://klarsift.up.railway.app";
+    "https://klarsift.com";
   let githubSummary = Boolean(process.env.GITHUB_STEP_SUMMARY);
 
   let idx = 0;

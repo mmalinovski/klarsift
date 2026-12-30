@@ -225,7 +225,7 @@ export async function runKevWatchSweep(options?: {
   const origin =
     options?.appOrigin?.replace(/\/+$/, "") ||
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-    "https://klarsift.up.railway.app";
+    "https://klarsift.com";
 
   const orgFilter = options?.orgId
     ? `&org_id=eq.${encodeURIComponent(options.orgId)}`
