@@ -17,11 +17,11 @@
 
 ## Screenshots
 
-### CRA Readiness Cockpit (Zero-Install Reachability + OpenVEX + Annex VII)
-![Klarsift CRA Readiness Cockpit for umami-software/umami](./docs/report-cockpit.png)
+### Symbol-Level Reachability Cockpit (`pocketbase/pocketbase` — `Fn Called` vs `Fn Not Directly Called`)
+![Klarsift Symbol-Level Reachability Cockpit for pocketbase/pocketbase](./docs/report-cockpit.png)
 
-### Live 100-Repo Self-Hosted EU CRA Benchmark
-![Klarsift 100-Repo Self-Hosted EU CRA Benchmark](./docs/benchmark.png)
+### Live 115-Repo 5-Language EU CRA Benchmark
+![Klarsift 115-Repo 5-Language EU CRA Benchmark](./docs/benchmark.png)
 
 ---
 
@@ -31,11 +31,12 @@ We scanned **115 popular self-hosted & open-core repositories across JS/TS, Pyth
 
 | Metric | Verified Live Result |
 |---|---|
-| **Repositories Benchmarked** | **115 / 115** self-hosted apps across **JS/TS, Python, Go, Rust & Java** |
+| **Repositories Benchmarked** | **115 / 115** self-hosted apps across **JS/TS, Python, Go, Rust & Java** (`216,064` SBOM packages) |
+| **Raw OSV Alerts → Reachable** | **17,906 → 10,247** (**7,659 false alarms pruned**, **43% aggregate cut**) |
 | **CISA KEV False-Alarm Elimination** | **37 raw CISA KEVs → 4 reachable 24h ENISA triggers** (**89% false-alarm KEVs pruned**) |
 | **Top Individual Noise Cuts** | `Lissy93/dashy` (**100%**), `ekko-studio` (**98%**), `ClickHouse/ClickStack` (**96%**), `kestra-io/kestra` (**96%**, Java), `umami` (**86%**), `suitenumerique/docs` (**80%**), `actual` (**75%**) |
 | **Symbol-Level Proof** | Isolates exact vulnerable function calls (e.g. `html.Parse()` on `pocketbase/pocketbase`) vs. unused sibling CVEs in the same package |
-| **RFC 9116 `/.well-known/security.txt`** | **~97% missing** across the benchmark |
+| **RFC 9116 `/.well-known/security.txt`** | **4 / 115** (**96.5% missing**) |
 | **Public OpenVEX v0.2.0 per Release** | **0 / 115** |
 
 ---
