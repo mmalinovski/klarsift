@@ -3,8 +3,9 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowRight, Lock, ShieldAlert } from "lucide-react";
 import { humanizeError } from "@/lib/errors";
+import { KlarsiftLogo } from "./KlarsiftLogo";
 import { Spinner } from "./Spinner";
 import { useToast } from "./ToastProvider";
 
@@ -90,8 +91,8 @@ export function CloudAuthForm() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div className="text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-500/40 bg-sky-500/10 text-sky-400">
-          <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+        <div className="mx-auto flex justify-center">
+          <KlarsiftLogo size={48} />
         </div>
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-100">
           {inviteToken

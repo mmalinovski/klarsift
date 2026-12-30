@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, ShieldCheck, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import { KlarsiftLogo } from "./KlarsiftLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_ITEMS = [
@@ -41,9 +42,7 @@ export function Navbar() {
           href="/"
           className="flex shrink-0 items-center gap-2.5 rounded-lg text-slate-100"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-400">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <KlarsiftLogo size={32} className="shrink-0" />
           <span className="font-semibold tracking-tight">Klarsift</span>
           <span className="hidden rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 sm:inline">
             EU CRA

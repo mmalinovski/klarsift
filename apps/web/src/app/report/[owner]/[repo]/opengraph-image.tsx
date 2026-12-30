@@ -37,9 +37,31 @@ export default async function ReportOpenGraphImage({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: "26px", fontWeight: 700, color: "#38bdf8" }}>
-            Klarsift • EU CRA Readiness Report
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            <div
+              style={{
+                width: "40px",
+                height: "40px",
+                borderRadius: "10px",
+                background: "linear-gradient(135deg, #0f172a 0%, #090d16 100%)",
+                border: "2px solid rgba(56, 189, 248, 0.55)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+                <circle cx="23.5" cy="9.5" r="1.2" fill="#64748b" />
+                <path d="M10.25 8.25V23.75" stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" />
+                <path d="M22.25 10.25L14.25 16" stroke="#7dd3fc" strokeWidth="2.7" strokeLinecap="round" />
+                <path d="M14.25 16L22.5 23.5" stroke="#34d399" strokeWidth="3.1" strokeLinecap="round" />
+                <circle cx="14.25" cy="16" r="2.35" fill="#34d399" />
+              </svg>
+            </div>
+            <span style={{ fontSize: "26px", fontWeight: 700, color: "#38bdf8" }}>
+              Klarsift • EU CRA Readiness Report
+            </span>
+          </div>
           <span
             style={{
               padding: "8px 16px",
